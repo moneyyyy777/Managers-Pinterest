@@ -10,6 +10,7 @@ interface Product {
 	canonical?: string;
 	image: string;
 	description?: string;
+	freeSample?: string;
 	fullDescription?: string;
 	gallery?: string[];
 	license?: string;
@@ -25,7 +26,11 @@ interface Props {
 
 const { product, campaign = "", category = "", priority = false } = Astro.props;
 
-const affiliateUrl = buildAffiliateUrl(
+const isKofi = product.partner === 'kofi';
+const hasSample = isKofi && Boolean(product.freeSample);
+const destination = isKofi ? 'Ko-fi' : 'Creative Fabrica';
+const linkRel = isKofi ? 'noopener' : 'nofollow sponsored';
+const productUrl = isKofi ? product.canonical : buildAffiliateUrl(
     product.canonical || product.slug, 
     campaign, 
     category,
@@ -49,7 +54,9 @@ const images = rawImages.map(img => ({
 }));
 ---
 
-<div class="product-card group flex flex-col rounded-2xl border border-neutral-800 bg-[#121212] overflow-hidden transition duration-300 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-900/10">
+<div data-kofi-product={isKofi ? product.slug : undefined}
+     data-collection={isKofi ? `${category}/${campaign}` : undefined}
+     class="product-card group flex flex-col rounded-2xl border border-neutral-800 bg-[#121212] overflow-hidden transition duration-300 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-900/10">
 	
 	<!-- 1. КАРАУСЕЛЬ ФОТОГРАФИЙ (ТОЛЬКО ДЛЯ СВАЙПА И ПРОСМОТРА) -->
 	<div class="relative aspect-[3/2] overflow-hidden bg-neutral-900 group/carousel">
@@ -57,11 +64,11 @@ const images = rawImages.map(img => ({
 			{images.slice(0, 1).map((imgItem) => {
 				return (
 					<a
-						href={affiliateUrl}
+						href={productUrl}
 						target="_blank"
-						rel="nofollow sponsored"
+						rel={linkRel}
 						class="block h-full w-full flex-none snap-center relative bg-neutral-900 cursor-pointer"
-						title="Click to view on Creative Fabrica"
+						title={`Click to view on ${destination}`}
 					>
 						<img
 							src={imgItem.url}
@@ -91,9 +98,9 @@ const images = rawImages.map(img => ({
 		)}
 
 		<!-- Бейдж Лицензии -->
-		<span class="absolute top-3 left-3 bg-black/80 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider border border-white/10 select-none pointer-events-none">
-			Commercial License Included ✓
-		</span>
+		{!hasSample && <span class="absolute top-3 left-3 bg-black/80 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider border border-white/10 select-none pointer-events-none">
+			{isKofi ? 'Artify Studio' : 'Commercial License Included ✓'}
+		</span>}
 
 		<!-- Индикатор количества фото -->
 		{images.length > 1 && (
@@ -105,18 +112,27 @@ const images = rawImages.map(img => ({
 
 	<!-- 2. ВЕСЬ НИЖНИЙ БЛОК — ЭТО ЕДИНАЯ КЛИКАБЕЛЬНАЯ ПАРТНЕРСКАЯ ССЫЛКА -->
 	<a
-		href={affiliateUrl}
+		href={productUrl}
 		target="_blank"
-		rel="nofollow sponsored"
+		rel={linkRel}
 		class="product-card-copy p-5 flex flex-col justify-between flex-1 cursor-pointer group/link hover:bg-white/[0.02] transition"
 	>
 		<div>
 			<h3 class="text-base font-bold text-white tracking-tight leading-snug group-hover/link:text-emerald-400 transition">
-				{product.title} • Creative Fabrica
+				{product.title} {isKofi ? <span class="whitespace-nowrap">• Artify Studio</span> : `• ${destination}`}
 			</h3>
 
-			<p class="mt-2 text-xs text-neutral-400 leading-relaxed line-clamp-3">
-				{product.description || "Click here and download font · Windows, Mac, Linux · Commercial licence included ✓"}
+			<p class:list={["mt-2 text-xs text-neutral-400 leading-relaxed", !hasSample && "line-clamp-3"]}>
+                {hasSample && (
+                    <strong class="sample-gift">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="8" width="18" height="4" rx="1" />
+                            <path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8C12 1 5 1 5 5q0 3 4 3h6q4 0 4-3c0-4-7-4-7 3Z" />
+                        </svg>
+                        {product.freeSample}
+                    </strong>
+                )}
+				{product.description || (isKofi ? "" : "Click here and download font · Windows, Mac, Linux · Commercial licence included ✓")}
 			</p>
 		</div>
 
@@ -125,7 +141,7 @@ const images = rawImages.map(img => ({
 			<span
 				class="w-full bg-[#2ddd12] group-hover/link:bg-[#3cec21] text-black font-semibold text-sm py-3 px-4 rounded-xl text-center tracking-wider uppercase transition-all duration-300 ease-out block shadow-lg shadow-green-500/30 group-hover/link:shadow-green-400/80 group-hover/link:shadow-2xl group-hover/link:scale-[1.02] relative overflow-hidden btn-sparkle"
 			>
-				Free Download
+				{isKofi && !hasSample ? 'View on Ko-fi' : 'Free Download'}
 			</span>
 		</div>
 	</a>
@@ -133,6 +149,41 @@ const images = rawImages.map(img => ({
 </div>
 <script>
     import { optimizeImageUrl } from "../utils/image-optimizer.js";
+
+    for (const card of document.querySelectorAll<HTMLElement>('[data-kofi-product]')) {
+        const analytics = window as Window & { dataLayer?: unknown[] };
+        function gtag(..._args: unknown[]) {
+            (analytics.dataLayer ??= []).push(arguments);
+        }
+        const context = {
+            product_slug: card.dataset.kofiProduct,
+            collection: card.dataset.collection,
+        };
+        const observer = new IntersectionObserver(entries => {
+            if (!entries.some(entry => entry.intersectionRatio >= 0.5)) return;
+            gtag('event', 'kofi_product_view', context);
+            observer.disconnect();
+        }, { threshold: 0.5 });
+        observer.observe(card);
+
+        // Delegate so slides added on first interaction are tracked too.
+        function trackClick(event: MouseEvent) {
+            if (event.type === 'auxclick' && event.button !== 1) return;
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const link = target.closest('a');
+            if (!link) return;
+            const gallery = link.closest('.carousel-scroll-container');
+            gtag('event', 'kofi_product_click', {
+                ...context,
+                offer_surface: gallery ? 'image' : target.closest('.product-card-action') ? 'cta' : 'copy',
+                ...(gallery && { slide_number: Array.from(gallery.children).indexOf(link) + 1 }),
+                link_url: link.href,
+            });
+        }
+        card.addEventListener('click', trackClick);
+        card.addEventListener('auxclick', trackClick);
+    }
 
     function initCarousels() {
         const carousels = document.querySelectorAll<HTMLElement>('.group\\/carousel');

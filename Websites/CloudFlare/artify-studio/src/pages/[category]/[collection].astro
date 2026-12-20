@@ -8,6 +8,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import FiverrOffer from '../../components/FiverrOffer.astro';
 import fiverrOffers from '../../data/fiverr-offers.json';
+import kofiProducts from '../../data/kofi-products.json';
 import partnerVisibility from '../../data/partner-visibility.json';
 
 export async function getStaticPaths() {
@@ -52,7 +53,11 @@ try {
 } catch (e) {}
 
 // 2. Загружаем JSON товаров
+const featured = kofiProducts[collectionKey as keyof typeof kofiProducts] ?? [];
 const products = [];
+for (const item of featured) {
+    products.push({ ...item, partner: 'kofi' });
+}
 for (const slug of orderSlugs) {
     try {
         const productData = await fs.readFile(path.join(collectionDir, 'products', `${slug}.json`), 'utf8');
@@ -234,6 +239,8 @@ const stem = (word) => word
 const getProductFilters = (product) => {
     if (!product) return "";
 
+    if (product.partner === 'kofi') return (product.filters ?? []).join(',');
+
     // Если есть статические файлы filter_collections, используем их точные списки!
     if (hasStaticFilterCollections) {
         const matched = [];
@@ -371,7 +378,7 @@ const getProductFilters = (product) => {
             data-slug={product.slug}
             data-filters={getProductFilters(product)}
             data-title={product.title.toLowerCase()}
-            data-desc={(product.description || '').toLowerCase()}
+            data-desc={[product.freeSample, product.description].filter(Boolean).join(' ').toLowerCase()}
             data-semantic={(product.semanticTags || []).join(' ').toLowerCase()}
         >
             <ProductCard product={product} campaign={collection} category={category} priority={index < 4} />

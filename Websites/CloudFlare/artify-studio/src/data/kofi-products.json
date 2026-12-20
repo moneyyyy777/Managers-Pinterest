@@ -1,0 +1,21 @@
+{
+  "christmas/bundles": [
+    {
+      "slug": "groovy-retro-christmas",
+      "title": "Bundle 60+ Groovy Retro Christmas",
+      "freeSample": "Made with love by Artify Studio",
+      "description": "Create something magical this Christmas and share a little love for 2027. ✨ Download your free sample or support our studio with the full bundle. 💛",
+      "canonical": "https://ko-fi.com/s/406b0d1ace",
+      "image": "https://storage.ko-fi.com/cdn/useruploads/display/f5d9c02c-acd3-406e-960b-f5c7c34a36b2_-1.png",
+      "gallery": [
+        "https://storage.ko-fi.com/cdn/useruploads/display/080e92d2-b8c3-42a9-b649-c2c1e51b8d00_01-send-a-smile.png",
+        "https://storage.ko-fi.com/cdn/useruploads/display/118abe85-0952-4e22-a424-4d0153381e73_03-stick-on-the-joy.png",
+        "https://storage.ko-fi.com/cdn/useruploads/display/f927fb88-3625-41db-8278-44917f802c86_04-mix-and-match.png",
+        "https://storage.ko-fi.com/cdn/useruploads/display/4acdbf6f-9d1b-4109-ad39-b9c1887d8687_02-sweet-invites.png"
+      ],
+      "filters": [
+        "retro-groovy"
+      ]
+    }
+  ]
+}
