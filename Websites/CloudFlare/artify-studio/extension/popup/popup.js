@@ -94,10 +94,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         selectedProducts: []
     };
 
+    let toastTimer;
     function showToast(text, duration = 2500) {
+        clearTimeout(toastTimer);
         popupToast.innerText = text;
         popupToast.classList.remove("hidden");
-        setTimeout(() => popupToast.classList.add("hidden"), duration);
+        toastTimer = setTimeout(() => popupToast.classList.add("hidden"), duration);
     }
 
     function updateUndoUI() {
@@ -225,21 +227,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderSelectedProducts();
     updateUndoRedoUI();
 
-    // 2. Инициализация и проверка статусов сервисов
-    await checkAllServicesStatus();
-
-    // 3. Проверка соединения с админкой и обновление категорий
-    await checkServerAndLoadCategories();
-
-    // Периодический опрос статусов каждые 5 сек для мгновенной реакции на запуск/остановку
-    setInterval(() => {
-        checkAllServicesStatus();
-    }, 5000);
-
-    // 4. Проверка текущей вкладки (находимся ли мы на Creative Fabrica)
-    await checkActiveTab();
-
-    // Слушатели управления сервисами
+    // Подключаем кнопки до первых сетевых запросов, в том числе при холодном старте.
     if (openAdminBtnRow) {
         openAdminBtnRow.addEventListener("click", () => {
             chrome.tabs.create({ url: state.apiUrl || "http://localhost:3333" });
@@ -262,22 +250,31 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (startAllServicesBtn) {
         startAllServicesBtn.addEventListener("click", async () => {
-            const allOnline = servicesState.admin && servicesState.site && servicesState.manager;
-            if (allOnline) {
-                showToast("Все 3 сервиса уже активны!");
-                await checkAllServicesStatus();
-                return;
-            }
             startAllServicesBtn.disabled = true;
             if (startAllBtnText) startAllBtnText.innerText = "⏳ Запуск всех сервисов...";
-            await launchService("all");
-            startAllServicesBtn.disabled = false;
+            try {
+                await checkAllServicesStatus();
+                if (!Object.values(servicesState).every(Boolean)) await launchService("all");
+                else showToast("Все 3 сервиса уже активны!");
+            } catch (error) {
+                showToast(`Ошибка запуска: ${error.message}`, 6000);
+            } finally {
+                startAllServicesBtn.disabled = false;
+                updateServicesUI();
+            }
         });
     }
 
     if (refreshServicesBtn) {
         refreshServicesBtn.addEventListener("click", checkAllServicesStatus);
     }
+
+    await checkAllServicesStatus();
+    await checkServerAndLoadCategories();
+    setInterval(() => {
+        if (!startAllServicesBtn?.disabled) checkAllServicesStatus();
+    }, 5000);
+    await checkActiveTab();
 
     // Слушатели Git Sync
     if (gitPullAllBtn) {
@@ -594,12 +591,120 @@ document.addEventListener("DOMContentLoaded", async () => {
         return src;
     }
 
+    function generateAffiliateDescription(title, category = "", year = 2026) {
+        if (!title) return "";
+        let clean = title.trim();
+        let itemType = "font";
+        const lowerCat = (category || "").toLowerCase();
+        const lowerTitle = clean.toLowerCase();
+
+        if (lowerCat.includes("font") || lowerTitle.includes("font")) {
+            itemType = "font";
+        } else if (lowerCat.includes("brush") || lowerTitle.includes("brush")) {
+            itemType = "brush";
+        } else if (lowerCat.includes("mockup") || lowerTitle.includes("mockup")) {
+            itemType = "mockup";
+        } else if (lowerCat.includes("pattern") || lowerTitle.includes("pattern")) {
+            itemType = "pattern";
+        } else if (lowerCat.includes("svg") || lowerTitle.includes("svg")) {
+            itemType = "graphic";
+        } else if (lowerCat.includes("clipart") || lowerCat.includes("graphics")) {
+            itemType = "graphic";
+        } else {
+            itemType = "graphic";
+        }
+
+        let cleanName = clean.replace(new RegExp(`\\s+${itemType}$`, "i"), "").trim();
+        if (!cleanName) cleanName = clean;
+
+        return `Click here and download the ${cleanName} ${itemType} · Window, Mac, Linux · Last updated ${year} · Commercial licence included ✓`;
+    }
+
     function parseProductPageHtml(html, url, fallbackData = {}) {
         const doc = new DOMParser().parseFromString(html, "text/html");
         const slug = fallbackData.slug || getSlugFromUrl(url);
+        const isPb = url.includes("pixelbuddha.net");
 
         // Remove popups, modals, radices, and artify extension overlays from cloned doc so they don't corrupt title or content
         doc.querySelectorAll('#payments-dialog, [role="dialog"], [data-radix-focus-guard], #artifyProductBox, #artifyFloatingBar, #artifyFloatingPopover, .artify-clipper-root').forEach(el => el.remove());
+
+        if (isPb) {
+            const h1 = doc.querySelector("h1.product-page__title, h1");
+            const ogTitle = doc.querySelector('meta[property="og:title"]')?.content || "";
+            let title = h1 ? h1.innerText.trim() : (fallbackData.title || "");
+            if (!title && ogTitle) title = ogTitle.split("|")[0].trim();
+            if (!title && slug) {
+                title = slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+            }
+
+            let author = fallbackData.author || "";
+            const authorLink = doc.querySelector('a[href*="/creators/"], .product-page__aside a[href*="/creators/"]');
+            if (authorLink && authorLink.innerText.trim()) {
+                author = authorLink.innerText.trim();
+            }
+
+            let license = "";
+            const licenseLink = doc.querySelector('a[href*="/docs/license"]');
+            if (licenseLink) license = licenseLink.innerText.trim();
+
+            const gallerySet = new Set();
+            const pbMainImgs = doc.querySelectorAll('.pgallery__item img.pb-img__main, .product-page__gallery img.pb-img__main');
+            pbMainImgs.forEach(img => {
+                const src = img.getAttribute("src") || img.currentSrc || img.src;
+                if (src && !src.startsWith("data:") && src.includes("products.pixelbuddha.net")) {
+                    gallerySet.add(src);
+                }
+            });
+
+            if (gallerySet.size === 0) {
+                const ogImg = doc.querySelector('meta[property="og:image"]')?.content;
+                if (ogImg) gallerySet.add(ogImg);
+            }
+            if (fallbackData.image) gallerySet.add(fallbackData.image);
+
+            let mainImage = gallerySet.size > 0 ? Array.from(gallerySet)[0] : (fallbackData.image || "");
+
+            const tags = [];
+            const tagLinks = [];
+            const pbTags = doc.querySelectorAll('.product-page__byline a.link, a[href*="/fonts/"], a[href*="/mockups/"], a[href*="/graphics/"]');
+            pbTags.forEach(t => {
+                const txt = t.innerText.trim();
+                if (txt && !tags.includes(txt) && !txt.includes("All") && !txt.includes("Pixelbuddha")) {
+                    tags.push(txt);
+                    tagLinks.push({ text: txt, href: t.href });
+                }
+            });
+
+            let rawDescription = "";
+            let fullDescription = "";
+            const metaDesc = doc.querySelector('meta[name="description"]')?.content || doc.querySelector('meta[property="og:description"]')?.content;
+            if (metaDesc) {
+                rawDescription = metaDesc.trim();
+                fullDescription = `<p>${rawDescription}</p>`;
+            }
+
+            const finalTitle = title || fallbackData.title || slug;
+            const affiliateDescription = generateAffiliateDescription(finalTitle, state?.selectedCategory || fallbackData.category || "fonts");
+
+            return {
+                slug,
+                url,
+                title: finalTitle,
+                author: author || fallbackData.author || "",
+                license: license || fallbackData.license || "",
+                image: mainImage || fallbackData.image || "",
+                gallery: Array.from(gallerySet),
+                rating: fallbackData.rating ?? null,
+                reviewsCount: fallbackData.reviewsCount ?? 0,
+                favorites: fallbackData.favorites ?? null,
+                designerTags: tags.length > 0 ? tags : (fallbackData.designerTags || []),
+                designerTagLinks: tagLinks.length > 0 ? tagLinks : (fallbackData.designerTagLinks || []),
+                description: affiliateDescription,
+                fullDescription: fullDescription || rawDescription || fallbackData.fullDescription || "",
+                partner: "pixelbuddha",
+                isDraft: false
+            };
+        }
 
         const h1 = doc.querySelector("h1");
         const ogTitle = doc.querySelector('meta[property="og:title"]')?.content || "";
@@ -1121,9 +1226,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
-            await fetch(url, { signal: controller.signal, mode: "no-cors" });
+            const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
             clearTimeout(timer);
-            return true;
+            return response.ok;
         } catch {
             return false;
         }
@@ -1227,7 +1332,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         // Мастер-кнопка "Включить все сервисы"
-        if (startAllServicesBtn && startAllBtnText) {
+        if (startAllServicesBtn && startAllBtnText && !startAllServicesBtn.disabled) {
             const allOnline = servicesState.admin && servicesState.site && servicesState.manager;
             if (allOnline) {
                 startAllBtnText.innerText = "✅ Все 3 сервиса работают";
@@ -1246,32 +1351,45 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         let launched = false;
+        const localAdmin = /^http:\/\/(localhost|127\.0\.0\.1):3333\/?$/.test(state.apiUrl);
+        const isMac = navigator.platform.startsWith("Mac");
+        if (serviceName === "all" && localAdmin && isMac && chrome.runtime.sendNativeMessage) {
+            let result;
+            try {
+                result = await chrome.runtime.sendNativeMessage("com.artify.studio.launcher", { action: "start_all" });
+            } catch (error) {
+                console.warn("Artify: локальный запуск недоступен, пробуем API", error.message);
+            }
+            if (result?.error) throw new Error(result.error);
+            launched = result?.success === true;
+        }
+
         const endpoints = [
             `${state.apiUrl}/api/services/start`,
             "http://127.0.0.1:3333/api/services/start",
             "http://localhost:3001/api/services/start"
         ];
 
-        for (const ep of endpoints) {
-            try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 2000);
-                const res = await fetch(ep, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ service: serviceName }),
-                    signal: controller.signal
-                });
-                clearTimeout(timer);
-                if (res.ok) {
-                    launched = true;
-                    break;
-                }
-            } catch {}
+        if (!launched) {
+            for (const ep of endpoints) {
+                try {
+                    const res = await fetch(ep, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ service: serviceName }),
+                        signal: AbortSignal.timeout(6000)
+                    });
+                    if (res.ok && (await res.json()).success) {
+                        launched = true;
+                        break;
+                    }
+                } catch {}
+            }
         }
 
         if (!launched) {
-            showToast("Сервер выключен. Запустите ./start_all_mac.sh или START_ALL.bat", 4000);
+            const hint = isMac ? "Откройте START_ALL.command в папке Managers Pinterest." : "Запустите админку или менеджер вручную.";
+            showToast(`Сервисы недоступны. ${hint}`, 6000);
             if (btnEl) {
                 btnEl.disabled = false;
                 btnEl.innerText = "Запустить";
@@ -1279,17 +1397,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        showToast(`Запуск: ${serviceName}... Ожидание готовности`);
-        // Опрашиваем статусы до 7 секунд
-        for (let i = 0; i < 7; i++) {
+        const labels = { admin: "Админка :3333", site: "Сайт :4321", manager: "Менеджер :3001" };
+        const targets = serviceName === "all" ? Object.keys(labels) : [serviceName];
+        const deadline = Date.now() + 35000;
+        let pending = targets;
+        while (Date.now() < deadline) {
             await new Promise(r => setTimeout(r, 1000));
             await checkAllServicesStatus();
-            if (serviceName === "all" && servicesState.admin && servicesState.site && servicesState.manager) break;
-            if (serviceName === "site" && servicesState.site) break;
-            if (serviceName === "manager" && servicesState.manager) break;
-            if (serviceName === "admin" && servicesState.admin) break;
+            pending = targets.filter(key => !servicesState[key]);
+            if (!pending.length) break;
         }
-        await checkServerAndLoadCategories();
+        if (pending.length) {
+            showToast(`Нет ответа: ${pending.map(key => labels[key]).join(", ")}`, 6000);
+        } else {
+            showToast(serviceName === "all" ? "Все 3 сервиса работают!" : `${labels[serviceName]} работает`);
+        }
+        if (servicesState.admin) await checkServerAndLoadCategories();
     }
 
     async function handleGitPullAll() {
@@ -1353,28 +1476,35 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (pushLogContent) pushLogContent.innerText = "Запуск sync_push.py...\nПодтягиваем изменения и отправляем в artify-studio и Managers-Pinterest...";
 
         let pushRes = null;
-        const pushEndpoints = [
+        const pushEndpoints = new Set([
             `${state.apiUrl}/api/git/push-all`,
             "http://127.0.0.1:3333/api/git/push-all",
             "http://localhost:3001/api/git/push"
-        ];
+        ]);
 
         for (const ep of pushEndpoints) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 120000);
             try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 120000);
                 const res = await fetch(ep, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ message: "" }),
                     signal: controller.signal
                 });
-                clearTimeout(timer);
-                if (res.ok) {
-                    pushRes = await res.json();
+                const result = await res.json();
+                if (typeof result?.success === "boolean") {
+                    pushRes = result;
                     break;
                 }
-            } catch {}
+            } catch (error) {
+                if (controller.signal.aborted) {
+                    pushRes = { success: false, error: "Сервер не ответил вовремя. Пуш мог продолжиться в фоне." };
+                    break;
+                }
+            } finally {
+                clearTimeout(timer);
+            }
         }
 
         if (pushRes && pushRes.success) {
@@ -1602,7 +1732,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const url = tab.url || "";
             const isCF = url.includes("creativefabrica.com");
-            const urlLooksProduct = isCF && url.includes("/product/") && !url.endsWith("/product/");
+            const isPB = url.includes("pixelbuddha.net");
+            const isSupportedSite = isCF || isPB;
+            const urlLooksProduct = (isCF && url.includes("/product/") && !url.endsWith("/product/")) ||
+                                    (isPB && !url.endsWith("/all") && !url.endsWith("/all/") && /\/(fonts|mockups|graphics|templates|effects|ui-tools|3d|photos)\/\d+-/i.test(url));
 
             // Пытаемся получить живую информацию со скрипта страницы
             chrome.tabs.sendMessage(tab.id, { action: "GET_PAGE_INFO" }, (pageInfo) => {
@@ -1625,10 +1758,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                     scrapeCurrentPageBtn.disabled = true;
                     scrapeCurrentPageBtn.classList.remove("pulse");
                     scrapeCurrentPageBtn.innerHTML = `<span>🎯 Спарсить этот товар сейчас (только на странице товара)</span>`;
-                    scrapeCurrentPageBtn.title = "Перейдите на страницу отдельного товара (/product/...), чтобы спарсить его целиком";
+                    scrapeCurrentPageBtn.title = "Перейдите на страницу отдельного товара, чтобы спарсить его целиком";
                 }
 
-                if (isCF && !isProductPage) {
+                if (isSupportedSite && !isProductPage) {
                     selectAllCardsBtn.disabled = false;
                 } else {
                     selectAllCardsBtn.disabled = true;

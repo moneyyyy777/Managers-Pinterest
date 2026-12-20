@@ -134,11 +134,11 @@ CollectionCard
 
 ProductCard
 
-CategoryCard
+Wordmark
 
-Search
+TelegramPromo
 
-Button
+FiverrOffer
 
 
 ---
@@ -162,7 +162,7 @@ Structured data
 Example:
 
 
-content/fonts/bubble-fonts.json
+content/fonts/luxury-fonts/collection.json
 
 
 The component displays the data.
@@ -279,13 +279,16 @@ Avoid unnecessary client-side code.
 External Creative Fabrica links must automatically support:
 
 
-/ref/8122976/
+/ref/<id>/
 
 
 and:
 
 
-?campaign=name
+?campaign=artifystudio-<category>-<collection>
+
+
+Read the current ID from `src/utils/creative-fabrica-config.js`. Build links with `src/utils/build-affiliate-url.js`.
 
 
 Never manually duplicate affiliate links.

@@ -22,7 +22,7 @@ export async function POST(req) {
   try {
     const { stdout, stderr } = await execAsync(cmd, { cwd: root, timeout: 120000 });
     const output = (stdout || '').trim() || (stderr || '').trim();
-    const isSuccess = output.includes('ВСЁ ГОТОВО') || (!output.includes('ВНИМАНИЕ: GitHub заблокировал') && !output.includes('Ошибка при отправке'));
+    const isSuccess = output.includes('ВСЁ ГОТОВО');
 
     return NextResponse.json({
       success: isSuccess,

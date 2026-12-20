@@ -1,2 +1,11 @@
 /christmas/christmas-mugs/*  /christmas/laser-cut/:splat  301
 /christmas/christmas-mugs    /christmas/laser-cut         301
+
+# Legacy share cards, wordmarks and Astro's old icon
+/og-default.jpg                         /artify-social-preview.jpg           302
+/images/logo_artify_ai.jpg              /artify-social-preview.jpg           302
+/images/logo_header_artify_studio.png   /images/artify-wordmark-dark.webp    302
+/images/logo.png                        /images/artify-wordmark-dark.webp    302
+/images/logo_old.webp                   /images/artify-wordmark-dark.webp    302
+/images/artify-wordmark.webp            /images/artify-wordmark-dark.webp    302
+/favicon.svg                            /artify-favicon.png                  302

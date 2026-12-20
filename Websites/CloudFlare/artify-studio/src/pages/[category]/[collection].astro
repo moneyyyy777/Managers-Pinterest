@@ -2,8 +2,13 @@
 // src/pages/[category]/[collection].astro
 import fs from 'fs/promises';
 import path from 'path';
+import { formatCollectionTitle } from '../../utils/collection-title.js';
+import { CREATIVE_FABRICA_REF_ID } from "../../utils/creative-fabrica-config.js";
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductCard from '../../components/ProductCard.astro';
+import FiverrOffer from '../../components/FiverrOffer.astro';
+import fiverrOffers from '../../data/fiverr-offers.json';
+import partnerVisibility from '../../data/partner-visibility.json';
 
 export async function getStaticPaths() {
     const contentDir = path.resolve('content');
@@ -35,6 +40,8 @@ export async function getStaticPaths() {
 }
 
 const { category, collection } = Astro.params;
+const collectionKey = `${category}/${collection}`;
+const fiverrOffer = fiverrOffers[collectionKey as keyof typeof fiverrOffers];
 const collectionDir = path.resolve(`content/${category}/${collection}`);
 
 // 1. Читаем порядок товаров
@@ -50,6 +57,12 @@ for (const slug of orderSlugs) {
     try {
         const productData = await fs.readFile(path.join(collectionDir, 'products', `${slug}.json`), 'utf8');
         const parsed = JSON.parse(productData);
+        const isPixelbuddha = parsed.partner === 'pixelbuddha' ||
+            [parsed.canonical, parsed.url].some(url =>
+                typeof url === 'string' && /^https?:\/\/(?:www\.)?pixelbuddha\.net(?:[/:?#]|$)/i.test(url)
+            );
+
+        if (!partnerVisibility.pixelbuddha && isPixelbuddha) continue;
 
         if (parsed.title && !parsed.title.includes('www.creativefabrica.com')) {
             products.push(parsed);
@@ -85,13 +98,7 @@ try {
     const infoData = await fs.readFile(path.join(collectionDir, 'info.json'), 'utf8');
     const info = JSON.parse(infoData);
     
-    // ПРИОРИТЕТ 1: Расширенный SEO-заголовок для страницы (title_page)
-    // ПРИОРИТЕТ 2: Короткий заголовок карточки (title)
-    if (info.title_page && info.title_page.trim() !== "") {
-        titleName = info.title_page;
-    } else if (info.title && info.title.trim() !== "") {
-        titleName = info.title;
-    }
+    titleName = formatCollectionTitle(titleName, info.title_page, info.title);
 
     if (info.description) descriptionText = info.description;
 } catch (e) {}
@@ -175,7 +182,7 @@ const getCreativeFabricaSearch = (catStr, colStr, userStr = "") => {
     }
 
     const finalQuery = finalWords.join(" ");
-    let url = `https://www.creativefabrica.com/search/ref/8122976/?query=${encodeURIComponent(finalQuery)}`;
+    let url = `https://www.creativefabrica.com/search/ref/${CREATIVE_FABRICA_REF_ID}/?query=${encodeURIComponent(finalQuery)}`;
     if (foundType) {
         url += `&type=${encodeURIComponent(foundType)}`;
     }
@@ -273,22 +280,22 @@ const getProductFilters = (product) => {
   ogImage={products[0]?.image}
   ogType="website"
 >
-  <main class="container mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12 max-w-7xl">
+  <section class="collection-page container mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12 max-w-7xl">
 
     <!-- Заголовок подборки (H1) -->
-    <div class="text-center max-w-3xl mx-auto mb-6 sm:mb-8">
-      <span class="text-xs font-bold uppercase tracking-widest text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/50">
+    <div class="collection-intro text-center max-w-3xl mx-auto mb-6 sm:mb-8">
+      <span class="collection-label text-xs font-bold uppercase tracking-widest text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/50">
         {catTitle} Collection
       </span>
       <h1 class="text-3xl sm:text-5xl font-extrabold text-white mt-4 tracking-tight leading-tight">{titleName}</h1>
       <p class="text-neutral-400 mt-3 text-xs sm:text-base leading-relaxed">
-        {descriptionText}
+        {category === "cliparts" && collection === "watercolor" ? "Browse curated watercolor illustrations for invitations, packaging, and creative projects." : descriptionText}
       </p>
     </div>
 
     <!-- УМНЫЙ ПОИСК И ФИЛЬТРЫ -->
     {filters.length > 0 ? (
-      <div class="mx-auto w-fit max-w-full mb-12 sm:mb-14 flex flex-col xl:flex-row justify-center items-center gap-3 bg-neutral-900/30 p-2 sm:p-3 rounded-2xl sm:rounded-[2rem] border border-neutral-800/50">
+      <div class="collection-filters mx-auto w-fit max-w-full mb-12 sm:mb-14 flex flex-col xl:flex-row justify-center items-center gap-3 bg-neutral-900/30 p-2 sm:p-3 rounded-2xl sm:rounded-[2rem] border border-neutral-800/50">
         <div class="relative w-full xl:w-72 shrink-0">
           <input 
             type="search" 
@@ -356,8 +363,9 @@ const getProductFilters = (product) => {
     )}
 
     <!-- Сетка карточек товаров -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8" id="products-grid">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8" id="products-grid" data-large-collection={products.length >= 200 ? "" : undefined}>
       {products.map((product, index) => (
+        <Fragment>
         <div 
             class="product-item flex flex-col" 
             data-slug={product.slug}
@@ -368,6 +376,13 @@ const getProductFilters = (product) => {
         >
             <ProductCard product={product} campaign={collection} category={category} priority={index < 4} />
         </div>
+        {fiverrOffer && index + 1 === Math.min(3, products.length) && (
+          <FiverrOffer collection={collectionKey} offer={fiverrOffer} />
+        )}
+        {fiverrOffer && products.length - index - 1 >= 6 && (index + 1) % 48 === 24 && (
+          <FiverrOffer collection={collectionKey} offer={fiverrOffer} placement={`after_${index + 1}_products`} />
+        )}
+        </Fragment>
       ))}
       
       <!-- Affiliate Fallback Card -->
@@ -396,10 +411,12 @@ const getProductFilters = (product) => {
       </a>
     </div>
     <script id="filter-order-data" type="application/json" set:html={JSON.stringify(filterOrderMap)} />
-  </main>
+  </section>
 </BaseLayout>
 
 <script>
+  import { CREATIVE_FABRICA_REF_ID } from "../../utils/creative-fabrica-config.js";
+
   // Функция для расчета расстояния Левенштейна
   const levenshtein = (a, b) => {
       if (a.length === 0) return b.length;
@@ -484,10 +501,14 @@ const getProductFilters = (product) => {
   const searchInput = document.getElementById('collection-search');
   const productsGrid = document.getElementById('products-grid');
 
+  const fiverrOffers = document.querySelectorAll<HTMLElement>('[data-fiverr-offer]');
+
   let currentFilter = 'all';
   let currentSearch = '';
 
   const updateGrid = () => {
+    for (const offer of fiverrOffers) offer.hidden = currentFilter !== 'all' || Boolean(currentSearch);
+
     productItems.forEach(item => {
       const itemSlug = item.getAttribute('data-slug') || "";
       const itemFilters = (item.getAttribute('data-filters') || "").split(',').filter(Boolean);
@@ -662,7 +683,7 @@ const getProductFilters = (product) => {
         }
 
         const finalQuery = finalWords.join(" ");
-        let url = `https://www.creativefabrica.com/search/ref/8122976/?query=${encodeURIComponent(finalQuery)}`;
+        let url = `https://www.creativefabrica.com/search/ref/${CREATIVE_FABRICA_REF_ID}/?query=${encodeURIComponent(finalQuery)}`;
         if (foundType) {
             url += `&type=${encodeURIComponent(foundType)}`;
         }
@@ -855,3 +876,15 @@ const getProductFilters = (product) => {
     window.addEventListener('resize', updateScrollButtons);
   }
 </script>
+<style>
+  [data-large-collection] > .product-item:nth-child(n + 7) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 29rem;
+  }
+
+  @media (min-width: 768px) {
+    [data-large-collection] > .product-item:nth-child(n + 7) {
+      contain-intrinsic-block-size: auto 24rem;
+    }
+  }
+</style>

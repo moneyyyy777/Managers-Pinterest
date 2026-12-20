@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Artify Studio — Creative Fabrica Clipper",
-  "version": "1.0.0",
-  "description": "Точечный и быстрый сбор товаров с Creative Fabrica напрямую в подборки Artify Studio (черновики и полный парсинг).",
+  "name": "Artify Studio — Product Clipper",
+  "version": "1.1.2",
+  "description": "Точечный и быстрый сбор товаров с Creative Fabrica и Pixelbuddha напрямую в подборки Artify Studio.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -11,11 +11,14 @@
   "permissions": [
     "storage",
     "activeTab",
-    "tabs"
+    "tabs",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "https://*.creativefabrica.com/*",
     "https://creativefabrica.com/*",
+    "https://*.pixelbuddha.net/*",
+    "https://pixelbuddha.net/*",
     "http://localhost:3333/*",
     "http://127.0.0.1:3333/*",
     "http://*/*",
@@ -34,7 +37,9 @@
     {
       "matches": [
         "https://*.creativefabrica.com/*",
-        "https://creativefabrica.com/*"
+        "https://creativefabrica.com/*",
+        "https://*.pixelbuddha.net/*",
+        "https://pixelbuddha.net/*"
       ],
       "js": [
         "content/content.js"

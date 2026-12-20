@@ -13,6 +13,7 @@ interface Product {
 	fullDescription?: string;
 	gallery?: string[];
 	license?: string;
+	partner?: string;
 }
 
 interface Props {
@@ -27,7 +28,8 @@ const { product, campaign = "", category = "", priority = false } = Astro.props;
 const affiliateUrl = buildAffiliateUrl(
     product.canonical || product.slug, 
     campaign, 
-    category
+    category,
+    product.partner
 );
 
 const rawImages = product.image ? [product.image] : [];
@@ -47,13 +49,12 @@ const images = rawImages.map(img => ({
 }));
 ---
 
-<div class="group flex flex-col rounded-2xl border border-neutral-800 bg-[#121212] overflow-hidden transition duration-300 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-900/10">
+<div class="product-card group flex flex-col rounded-2xl border border-neutral-800 bg-[#121212] overflow-hidden transition duration-300 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-900/10">
 	
 	<!-- 1. КАРАУСЕЛЬ ФОТОГРАФИЙ (ТОЛЬКО ДЛЯ СВАЙПА И ПРОСМОТРА) -->
 	<div class="relative aspect-[3/2] overflow-hidden bg-neutral-900 group/carousel">
-		<div class="flex h-full w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth carousel-scroll-container">
-			{images.map((imgItem, index) => {
-				const isEager = index === 0 && priority;
+		<div class="flex h-full w-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth carousel-scroll-container" data-gallery={images.length > 1 ? JSON.stringify(rawImages.slice(1)) : null}>
+			{images.slice(0, 1).map((imgItem) => {
 				return (
 					<a
 						href={affiliateUrl}
@@ -63,14 +64,13 @@ const images = rawImages.map(img => ({
 						title="Click to view on Creative Fabrica"
 					>
 						<img
-							src={isEager ? imgItem.url : "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="}
-							data-src={!isEager ? imgItem.url : null}
+							src={imgItem.url}
 							data-fallback={imgItem.fallback}
 							onerror="if (this.dataset.fallback && this.src !== this.dataset.fallback) { this.src = this.dataset.fallback; }"
-							alt={`${product.title} - photo ${index + 1}`}
-							loading={isEager ? "eager" : "lazy"}
+							alt={`${product.title} - photo 1`}
+							loading={priority ? "eager" : "lazy"}
 							decoding="async"
-							fetchpriority={isEager ? "high" : "auto"}
+							fetchpriority={priority ? "high" : "auto"}
 							class="h-full w-full object-cover select-none lazy-gallery-img transition-opacity duration-300"
 						/>
 					</a>
@@ -108,7 +108,7 @@ const images = rawImages.map(img => ({
 		href={affiliateUrl}
 		target="_blank"
 		rel="nofollow sponsored"
-		class="p-5 flex flex-col justify-between flex-1 cursor-pointer group/link hover:bg-white/[0.02] transition"
+		class="product-card-copy p-5 flex flex-col justify-between flex-1 cursor-pointer group/link hover:bg-white/[0.02] transition"
 	>
 		<div>
 			<h3 class="text-base font-bold text-white tracking-tight leading-snug group-hover/link:text-emerald-400 transition">
@@ -121,9 +121,9 @@ const images = rawImages.map(img => ({
 		</div>
 
 		<!-- 3. ЗЕЛЕНАЯ КНОПКА (ВНУТРИ ССЫЛКИ ДЛЯ МАКСИМАЛЬНОЙ КОНВЕРСИИ) -->
-		<div class="mt-5 relative">
+		<div class="product-card-action mt-5 relative">
 			<span
-				class="w-full bg-[#22c55e] group-hover/link:bg-[#4ade80] text-black font-semibold text-sm py-3 px-4 rounded-xl text-center tracking-wider uppercase transition-all duration-300 ease-out block shadow-lg shadow-emerald-500/30 group-hover/link:shadow-emerald-400/80 group-hover/link:shadow-2xl group-hover/link:scale-[1.02] relative overflow-hidden btn-sparkle"
+				class="w-full bg-[#2ddd12] group-hover/link:bg-[#3cec21] text-black font-semibold text-sm py-3 px-4 rounded-xl text-center tracking-wider uppercase transition-all duration-300 ease-out block shadow-lg shadow-green-500/30 group-hover/link:shadow-green-400/80 group-hover/link:shadow-2xl group-hover/link:scale-[1.02] relative overflow-hidden btn-sparkle"
 			>
 				Free Download
 			</span>
@@ -132,47 +132,47 @@ const images = rawImages.map(img => ({
 
 </div>
 <script>
+    import { optimizeImageUrl } from "../utils/image-optimizer.js";
+
     function initCarousels() {
-        const carousels = document.querySelectorAll('.group\\/carousel');
+        const carousels = document.querySelectorAll<HTMLElement>('.group\\/carousel');
         carousels.forEach(carousel => {
-            const container = carousel.querySelector('.carousel-scroll-container');
+            const container = carousel.querySelector<HTMLElement>('.carousel-scroll-container');
             const prevBtn = carousel.querySelector('.carousel-prev');
             const nextBtn = carousel.querySelector('.carousel-next');
             const currentCounter = carousel.querySelector('.carousel-current');
 
-            if (container) {
-                // 1. Lazy-On-Demand: Загрузка скрытых фото только при наведении или свайпе
+            if (container && !carousel.dataset.initialized) {
+                carousel.dataset.initialized = 'true';
                 const loadGalleryImages = () => {
-                    const lazyImages = carousel.querySelectorAll('.lazy-gallery-img[data-src]');
-                    lazyImages.forEach(img => {
-                        img.src = img.getAttribute('data-src');
-                        img.removeAttribute('data-src');
-                    });
-                };
-                
-                // IntersectionObserver: начинаем загружать фото как только карточка входит в зону видимости
-                const observer = new IntersectionObserver((entries) => {
-                    entries.forEach(entry => {
-                        if (entry.isIntersecting) {
-                            // Мгновенная загрузка при появлении в области видимости (с большим rootMargin)
-                            loadGalleryImages();
-                            observer.unobserve(entry.target);
-                        }
-                    });
-                }, {
-                    threshold: 0.1,
-                    rootMargin: '0px 0px 500px 0px'
-                });
-                observer.observe(carousel);
+                    const gallery = container.getAttribute('data-gallery');
+                    if (!gallery) return;
 
-                // Резервные триггеры — МГНОВЕННАЯ загрузка если пользователь взаимодействует
+                    const cover = container.querySelector('a');
+                    if (!cover) return;
+                    const fragment = document.createDocumentFragment();
+                    const images: string[] = JSON.parse(gallery);
+                    images.forEach((fallback, index) => {
+                        const slide = cover.cloneNode(true) as HTMLAnchorElement;
+                        const img = slide.querySelector('img')!;
+                        img.loading = 'lazy';
+                        img.fetchPriority = 'auto';
+                        img.dataset.fallback = fallback;
+                        img.alt = img.alt.replace(/1$/, String(index + 2));
+                        img.src = optimizeImageUrl(fallback);
+                        fragment.append(slide);
+                    });
+                    container.append(fragment);
+                    container.removeAttribute('data-gallery');
+                };
+
                 carousel.addEventListener('mouseenter', loadGalleryImages, { once: true });
-                carousel.addEventListener('touchstart', loadGalleryImages, { once: true, passive: true });
+                carousel.addEventListener('pointerdown', loadGalleryImages, { once: true, passive: true });
+                carousel.addEventListener('focusin', loadGalleryImages, { once: true });
 
                 // 2. Обновление счетчика при скролле (пальцем или кнопкой)
                 if (currentCounter) {
                     container.addEventListener('scroll', () => {
-                        loadGalleryImages(); // Свайп = мгновенная загрузка
                         const index = Math.round(container.scrollLeft / container.clientWidth) + 1;
                         currentCounter.textContent = index;
                     }, { passive: true });

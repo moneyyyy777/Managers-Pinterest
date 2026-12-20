@@ -1,48 +1,34 @@
-# Astro Starter Kit: Basics
+# Artify Studio
+
+Англоязычный каталог шрифтов, иллюстраций и других ресурсов для дизайнеров. Astro собирает статические страницы из локальных JSON. Сайт размещён на [artifystudio.cv](https://artifystudio.cv/).
+
+## Локальный запуск
+
+Из корня проекта с Node.js 22.12.0 или новее установи зависимости по lock-файлу и запусти витрину.
 
 ```sh
-npm create astro@latest -- --template basics
+npm ci
+npm run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Открой [localhost:4321](http://localhost:4321/) или адрес из вывода Astro. Для уже установленного проекта достаточно второй команды.
 
-## 🚀 Project Structure
+## Проверка перед публикацией
 
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
+```sh
+npm run check:catalog
+npm run build
+npm run preview
 ```
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+Первая команда читает данные без записи. Она проверяет JSON, маркеры слияния, склеенные ссылки и соответствие списков подборок файлам товаров. Сборка создаёт `dist/`. Правила из [public/_redirects](public/_redirects) обрабатывает Cloudflare Pages.
 
-## 🧞 Commands
+## Где вносить изменения
 
-All commands are run from the root of the project, from a terminal:
+- [AGENTS.md](AGENTS.md) описывает маршруты, данные, партнёрские ссылки, расширение, аналитику и публикацию.
+- [DESIGN.md](DESIGN.md) описывает внешний вид витрины и поведение компонентов.
+- [Руководство по контенту](docs/CONTENT_GUIDE.md) и [справка админки](docs/ADMIN_KNOWLEDGE_BASE.md) помогают работать с подборками.
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-| `npm run backup`          | Backup project                                    |
+Локальная админка запускается через `npm run admin`. Открытие подборки в админке может синхронизировать файлы. Перед массовыми изменениями сделай копию через `npm run backup`. Архив хранится в `backups/` и требует утилит `zip` и `unzip`.
 
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+В рабочей папке Managers Pinterest проверь корень Git перед коммитом. Команды `npm run push` и `npm run push:all` могут опубликовать оба репозитория.

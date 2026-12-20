@@ -1,7 +1,9 @@
 // extension/content/content.js
 
 (function () {
-    console.log("[Artify Clipper] Content script loaded on Creative Fabrica");
+    const isPixelbuddha = window.location.hostname.includes("pixelbuddha.net");
+    const currentPartner = isPixelbuddha ? "pixelbuddha" : "creativefabrica";
+    console.log(`[Artify Clipper] Content script loaded on ${isPixelbuddha ? "Pixelbuddha" : "Creative Fabrica"}`);
 
     // Local configuration & state
     let config = {
@@ -69,6 +71,35 @@
             return filtered.join("-");
         }
         return tokens.join("-");
+    }
+
+    function generateAffiliateDescription(title, category = "", year = 2026) {
+        if (!title) return "";
+        let clean = title.trim();
+        let itemType = "font";
+        const lowerCat = (category || "").toLowerCase();
+        const lowerTitle = clean.toLowerCase();
+
+        if (lowerCat.includes("font") || lowerTitle.includes("font")) {
+            itemType = "font";
+        } else if (lowerCat.includes("brush") || lowerTitle.includes("brush")) {
+            itemType = "brush";
+        } else if (lowerCat.includes("mockup") || lowerTitle.includes("mockup")) {
+            itemType = "mockup";
+        } else if (lowerCat.includes("pattern") || lowerTitle.includes("pattern")) {
+            itemType = "pattern";
+        } else if (lowerCat.includes("svg") || lowerTitle.includes("svg")) {
+            itemType = "graphic";
+        } else if (lowerCat.includes("clipart") || lowerCat.includes("graphics")) {
+            itemType = "graphic";
+        } else {
+            itemType = "graphic";
+        }
+
+        let cleanName = clean.replace(new RegExp(`\\s+${itemType}$`, "i"), "").trim();
+        if (!cleanName) cleanName = clean;
+
+        return `Click here and download the ${cleanName} ${itemType} · Window, Mac, Linux · Last updated ${year} · Commercial licence included ✓`;
     }
 
     function isCloudflareChallengePage() {
@@ -399,6 +430,27 @@
 
     // 3. Scan & Inject Overlays on Product Cards
     function scanAndInjectCards() {
+        if (isPixelbuddha) {
+            const pbCards = document.querySelectorAll(".item-card");
+            pbCards.forEach(card => {
+                if (card.dataset.artifyInjected === "true") return;
+                const link = card.querySelector(".item-card__media[href], a.item-card__title[href], a[href]");
+                if (!link) return;
+                const href = link.href;
+                if (!href || href.includes("/all") || href.includes("/creators/") || href.includes("/docs/")) return;
+                const slug = getSlugFromUrl(href);
+                if (!slug) return;
+
+                card.dataset.artifyInjected = "true";
+                const pos = window.getComputedStyle(card).position;
+                if (pos === "static" || !pos) {
+                    card.style.position = "relative";
+                }
+                injectOverlayIntoCard(card, href, slug);
+            });
+            return;
+        }
+
         // Find product links or cards on catalog/search pages
         // Selectors covering modern Creative Fabrica layouts
         const productLinks = document.querySelectorAll('a[href*="/product/"]');
@@ -505,6 +557,10 @@
                 productData = await fetchFullProductData(productUrl, productData);
                 btn.innerHTML = `<span>⏳</span><span>Сохранение...</span>`;
 
+                // Всегда считываем свежую позицию из хранилища
+                const storedPos = (await chrome.storage.local.get("position"))?.position || config.position || "top";
+                config.position = storedPos;
+
                 const res = await fetch(`${config.apiUrl}/api/extension/add-product`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -513,7 +569,7 @@
                         collection: config.selectedCollection,
                         product: productData,
                         mode: "full",
-                        position: config.position
+                        position: storedPos
                     })
                 });
 
@@ -669,8 +725,15 @@
 
     // Extract product details directly from card DOM
     function extractDataFromCard(card, productUrl, slug) {
-        // Image
-        const imgEl = card.querySelector("img");
+        const isPb = productUrl.includes("pixelbuddha.net") || isPixelbuddha;
+
+        // Image: on Pixelbuddha prioritize .pb-img__main to avoid base64 LQIP
+        let imgEl = null;
+        if (isPb) {
+            imgEl = card.querySelector("img.pb-img__main") || card.querySelector("img:not([src^='data:'])") || card.querySelector("img");
+        } else {
+            imgEl = card.querySelector("img");
+        }
         let rawImg = "";
         if (imgEl) {
             rawImg = imgEl.currentSrc || imgEl.src || imgEl.dataset.src || imgEl.getAttribute("srcset")?.split(" ")[0] || "";
@@ -679,9 +742,15 @@
 
         // Title
         let title = "";
-        if (imgEl && imgEl.alt && imgEl.alt.trim().length > 3) {
+        if (isPb) {
+            const pbTitleEl = card.querySelector(".item-card__title");
+            if (pbTitleEl && pbTitleEl.innerText.trim()) {
+                title = pbTitleEl.innerText.trim();
+            }
+        }
+        if (!title && imgEl && imgEl.alt && imgEl.alt.trim().length > 3) {
             title = imgEl.alt.trim();
-        } else {
+        } else if (!title) {
             const titleEl = card.querySelector('a[data-testid="product-card-title"], h2, h3, h4, [class*="title"], [class*="Title"]');
             if (titleEl) title = titleEl.innerText.trim();
         }
@@ -691,9 +760,14 @@
 
         // Author
         let author = "";
-        const authorEl = card.querySelector('a[href*="/designer/"], a[href*="/store/"], [class*="designer"], [class*="author"]');
-        if (authorEl) {
-            author = authorEl.innerText.trim();
+        if (isPb) {
+            const authEl = card.querySelector(".item-card__creator, .item-card__author, a[href*='/creators/']");
+            if (authEl) author = authEl.innerText.trim();
+        } else {
+            const authorEl = card.querySelector('a[href*="/designer/"], a[href*="/store/"], [class*="designer"], [class*="author"]');
+            if (authorEl) {
+                author = authorEl.innerText.trim();
+            }
         }
 
         // Rating & Favorites from metadata
@@ -710,7 +784,8 @@
             reviewsCount: meta.reviewsCount || (meta.rating ? 1 : 0),
             favorites: meta.favorites,
             designerTags: [],
-            description: ""
+            description: generateAffiliateDescription(title, config.selectedCategory || "fonts"),
+            partner: isPb ? "pixelbuddha" : "creativefabrica"
         };
     }
 
@@ -1166,6 +1241,9 @@
                     <span class="artify-floating-label">Подборка ▾</span>
                     <span class="artify-floating-col" id="artifyFloatingColName">Загрузка...</span>
                 </div>
+                <button type="button" class="artify-floating-action-btn artify-pos-toggle-btn ${config.position === 'bottom' ? 'pos-bottom' : 'pos-top'}" id="artifyFloatPosToggleBtn" title="Позиция добавления: в начало (#1) или в конец подборки">
+                    <span id="artifyFloatPosIcon">${config.position === 'bottom' ? '⬇️' : '⬆️'}</span> <span id="artifyFloatPosText">${config.position === 'bottom' ? 'В конец' : 'В начало'}</span>
+                </button>
                 <button type="button" class="artify-floating-action-btn" id="artifySelectAllFloatBtn" title="Отметить галочками все видимые карточки (пропуская уже добавленные и снятые вами)">
                     ☑️ Всё
                 </button>
@@ -1206,6 +1284,17 @@
             toggleSelectedListPopover(false);
             toggleFloatingPopover();
         });
+        const posToggleBtn = bar.querySelector("#artifyFloatPosToggleBtn");
+        if (posToggleBtn) {
+            posToggleBtn.addEventListener("click", async () => {
+                config.position = config.position === "bottom" ? "top" : "bottom";
+                await chrome.storage.local.set({ position: config.position });
+                updateFloatingBarUI();
+                updateProductPageBox();
+                showToast(`📍 Позиция: ${config.position === 'top' ? '⬆️ В НАЧАЛО (#1)' : '⬇️ В КОНЕЦ'}`);
+            });
+        }
+
         selectAllBtn.addEventListener("click", () => selectAllVisibleCards());
         if (viewSelectedBtn) {
             viewSelectedBtn.addEventListener("click", () => toggleSelectedListPopover());
@@ -1240,6 +1329,9 @@
                     batchBtn.innerHTML = `<span>⏳</span> <span>Сохранение...</span>`;
                 }
 
+                const storedPos = (await chrome.storage.local.get("position"))?.position || config.position || "top";
+                config.position = storedPos;
+
                 const res = await fetch(`${config.apiUrl}/api/extension/add-batch`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -1248,7 +1340,7 @@
                         collection: config.selectedCollection,
                         products: productsToSend,
                         mode: config.mode,
-                        position: config.position
+                        position: storedPos
                     })
                 });
 
@@ -1297,6 +1389,17 @@
         const count = selectedProducts.size;
         if (viewSelectedCount) {
             viewSelectedCount.innerText = count;
+        }
+
+        const posBtn = document.getElementById("artifyFloatPosToggleBtn");
+        const posIcon = document.getElementById("artifyFloatPosIcon");
+        const posText = document.getElementById("artifyFloatPosText");
+        if (posBtn) {
+            const isTop = config.position !== "bottom";
+            if (posIcon) posIcon.innerText = isTop ? "⬆️" : "⬇️";
+            if (posText) posText.innerText = isTop ? "В начало" : "В конец";
+            posBtn.title = `Текущая позиция: ${isTop ? 'В начало (#1)' : 'В конец'}. Кликните для переключения.`;
+            posBtn.className = `artify-floating-action-btn artify-pos-toggle-btn ${isTop ? 'pos-top' : 'pos-bottom'}`;
         }
 
         if (batchBtn && batchText) {
@@ -1393,9 +1496,13 @@
         }
     }
 
-    // 5. Single Product Page Injector (`/product/*`)
+    // 5. Single Product Page Injector
     function checkAndInjectProductPage() {
-        if (!window.location.pathname.includes("/product/")) return;
+        const isSingleProduct = isPixelbuddha
+            ? Boolean(document.querySelector(".product-page") || document.querySelector(".pgallery") || document.querySelector("h1.product-page__title") || document.querySelector(".product-page__body"))
+            : (window.location.pathname.includes("/product/") && !window.location.pathname.endsWith("/product/"));
+
+        if (!isSingleProduct) return;
 
         // Auto-dismiss modal if present
         dismissAllAccessModal();
@@ -1457,8 +1564,11 @@
                 </div>
                 <div id="artifyProductStatusText" style="font-size: 11px; font-weight: 700; color: #a3a3a3;"></div>
             </div>
-            <div style="font-size: 11px; color: #d4d4d8;">
-                Подборка: <b style="color: #c4b5fd;" id="artifyProductColTarget">${config.selectedCollection || 'Не выбрана'}</b>
+            <div style="font-size: 11px; color: #d4d4d8; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span>Подборка: <b style="color: #c4b5fd;" id="artifyProductColTarget">${config.selectedCollection || 'Не выбрана'}</b></span>
+                <button type="button" id="artifyProductPosToggle" style="background: rgba(255,255,255,0.06); border: 1px solid #3f3f46; border-radius: 6px; padding: 2px 7px; font-size: 10px; font-weight: 800; cursor: pointer; color: ${config.position === 'bottom' ? '#fbbf24' : '#34d399'};" title="Позиция в подборке (кликните для смены)">
+                    ${config.position === 'bottom' ? '⬇️ В конец' : '⬆️ В начало (#1)'}
+                </button>
             </div>
             <div class="artify-product-box-actions">
                 <button type="button" class="artify-pbtn artify-pbtn-full" id="artifyPBtnFull" style="width: 100%;">
@@ -1477,6 +1587,17 @@
         const fullBtn = box.querySelector("#artifyPBtnFull");
         fullBtn.addEventListener("click", () => handleSingleProductScrape("full"));
 
+        const posToggle = box.querySelector("#artifyProductPosToggle");
+        if (posToggle) {
+            posToggle.addEventListener("click", async () => {
+                config.position = config.position === "bottom" ? "top" : "bottom";
+                await chrome.storage.local.set({ position: config.position });
+                updateFloatingBarUI();
+                updateProductPageBox();
+                showToast(`📍 Позиция: ${config.position === 'top' ? '⬆️ В НАЧАЛО (#1)' : '⬇️ В КОНЕЦ'}`);
+            });
+        }
+
         updateProductPageBox();
     }
 
@@ -1485,9 +1606,16 @@
         const statusEl = document.getElementById("artifyProductStatusText");
         const colTargetEl = document.getElementById("artifyProductColTarget");
         const pbtnText = document.getElementById("artifyPBtnText");
+        const posToggle = document.getElementById("artifyProductPosToggle");
 
         if (colTargetEl) {
             colTargetEl.innerText = config.selectedCollection || "Не выбрана";
+        }
+
+        if (posToggle) {
+            const isTop = config.position !== "bottom";
+            posToggle.innerText = isTop ? '⬆️ В начало (#1)' : '⬇️ В конец';
+            posToggle.style.color = isTop ? '#34d399' : '#fbbf24';
         }
 
         if (statusEl && slug) {
@@ -1525,6 +1653,9 @@
 
         try {
             const product = extractCurrentProductPageData(true);
+            const storedPos = (await chrome.storage.local.get("position"))?.position || config.position || "top";
+            config.position = storedPos;
+
             const res = await fetch(`${config.apiUrl}/api/extension/add-product`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1533,7 +1664,7 @@
                     collection: config.selectedCollection,
                     product,
                     mode: "full",
-                    position: config.position
+                    position: storedPos
                 })
             });
 
@@ -1563,9 +1694,94 @@
     function parseProductPageHtml(html, url, fallbackData = {}) {
         const doc = new DOMParser().parseFromString(html, "text/html");
         const slug = fallbackData.slug || getSlugFromUrl(url);
+        const isPb = url.includes("pixelbuddha.net") || isPixelbuddha;
 
         // Remove popups, modals, radices, and artify extension overlays from cloned doc so they don't corrupt title or content
         doc.querySelectorAll('#payments-dialog, [role="dialog"], [data-radix-focus-guard], #artifyProductBox, #artifyFloatingBar, #artifyFloatingPopover, .artify-clipper-root').forEach(el => el.remove());
+
+        if (isPb) {
+            // 1. Title
+            const h1 = doc.querySelector("h1.product-page__title, h1");
+            const ogTitle = doc.querySelector('meta[property="og:title"]')?.content || "";
+            let title = h1 ? h1.innerText.trim() : (fallbackData.title || "");
+            if (!title && ogTitle) title = ogTitle.split("|")[0].trim();
+            if (!title && slug) {
+                title = slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+            }
+
+            // 2. Author from pdetails or creator link
+            let author = fallbackData.author || "";
+            const authorLink = doc.querySelector('a[href*="/creators/"], .product-page__aside a[href*="/creators/"]');
+            if (authorLink && authorLink.innerText.trim()) {
+                author = authorLink.innerText.trim();
+            }
+
+            // 3. License
+            let license = "";
+            const licenseLink = doc.querySelector('a[href*="/docs/license"]');
+            if (licenseLink) license = licenseLink.innerText.trim();
+
+            // 4. Gallery & Images
+            const gallerySet = new Set();
+            const pbMainImgs = doc.querySelectorAll('.pgallery__item img.pb-img__main, .product-page__gallery img.pb-img__main');
+            pbMainImgs.forEach(img => {
+                const src = img.getAttribute("src") || img.currentSrc || img.src;
+                if (src && !src.startsWith("data:") && src.includes("products.pixelbuddha.net")) {
+                    gallerySet.add(src);
+                }
+            });
+
+            if (gallerySet.size === 0) {
+                const ogImg = doc.querySelector('meta[property="og:image"]')?.content;
+                if (ogImg) gallerySet.add(ogImg);
+            }
+            if (fallbackData.image) gallerySet.add(fallbackData.image);
+
+            let mainImage = gallerySet.size > 0 ? Array.from(gallerySet)[0] : (fallbackData.image || "");
+
+            // 5. Tags & Categories
+            const tags = [];
+            const tagLinks = [];
+            const pbTags = doc.querySelectorAll('.product-page__byline a.link, a[href*="/fonts/"], a[href*="/mockups/"], a[href*="/graphics/"]');
+            pbTags.forEach(t => {
+                const txt = t.innerText.trim();
+                if (txt && !tags.includes(txt) && !txt.includes("All") && !txt.includes("Pixelbuddha")) {
+                    tags.push(txt);
+                    tagLinks.push({ text: txt, href: t.href });
+                }
+            });
+
+            // 6. Description
+            let rawDescription = "";
+            let fullDescription = "";
+            const metaDesc = doc.querySelector('meta[name="description"]')?.content || doc.querySelector('meta[property="og:description"]')?.content;
+            if (metaDesc) {
+                rawDescription = metaDesc.trim();
+                fullDescription = `<p>${rawDescription}</p>`;
+            }
+
+            const finalTitle = title || fallbackData.title || slug;
+            const affiliateDescription = generateAffiliateDescription(finalTitle, config.selectedCategory || fallbackData.category || "fonts");
+
+            return {
+                slug,
+                url,
+                title: finalTitle,
+                author: author || fallbackData.author || "",
+                license: license || fallbackData.license || "",
+                image: mainImage || fallbackData.image || "",
+                gallery: Array.from(gallerySet),
+                rating: fallbackData.rating ?? null,
+                reviewsCount: fallbackData.reviewsCount ?? 0,
+                favorites: fallbackData.favorites ?? null,
+                designerTags: tags.length > 0 ? tags : (fallbackData.designerTags || []),
+                designerTagLinks: tagLinks.length > 0 ? tagLinks : (fallbackData.designerTagLinks || []),
+                description: affiliateDescription,
+                fullDescription: fullDescription || rawDescription || fallbackData.fullDescription || "",
+                partner: "pixelbuddha",
+                isDraft: false
+            };
+        }
 
         // 1. Title
         const h1 = doc.querySelector("h1");
@@ -1722,6 +1938,7 @@
             designerTagLinks: tagLinks.length > 0 ? tagLinks : (fallbackData.designerTagLinks || []),
             description: isFull ? (description || fallbackData.description || "") : (description.slice(0, 300) || fallbackData.description || ""),
             fullDescription: isFull ? (fullDescription || description || fallbackData.fullDescription || "") : "",
+            partner: "creativefabrica",
             isDraft: false
         };
     }
@@ -1813,7 +2030,9 @@
         }
         if (request.action === "GET_PAGE_INFO") {
             const url = window.location.href;
-            const isProductPage = url.includes("/product/") && !url.endsWith("/product/");
+            const isProductPage = isPixelbuddha
+                ? Boolean(document.querySelector(".product-page") || document.querySelector(".pgallery") || document.querySelector("h1.product-page__title"))
+                : (url.includes("/product/") && !url.endsWith("/product/"));
             const slug = getSlugFromUrl(url);
             const title = document.querySelector("h1")?.innerText?.trim() || "";
             sendResponse({
@@ -1822,6 +2041,7 @@
                 url,
                 slug,
                 title,
+                partner: currentPartner,
                 selectedProducts: Array.from(selectedProducts.values())
             });
             return true;
@@ -2027,6 +2247,25 @@
         scanAndInjectCards();
         checkAndInjectProductPage();
         setupObserver();
+
+        try {
+            chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === "local") {
+                    if (changes.position && changes.position.newValue) {
+                        config.position = changes.position.newValue;
+                        updateFloatingBarUI();
+                        updateProductPageBox();
+                    }
+                    if (changes.selectedCategory || changes.selectedCollection) {
+                        if (changes.selectedCategory) config.selectedCategory = changes.selectedCategory.newValue || "";
+                        if (changes.selectedCollection) config.selectedCollection = changes.selectedCollection.newValue || "";
+                        updateFloatingBarUI();
+                        updateProductPageBox();
+                        updateCollectionStatus();
+                    }
+                }
+            });
+        } catch {}
 
         // Watchdog: ensures floating bar is never removed by site re-renders or hydration
         setInterval(() => {

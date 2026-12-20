@@ -1,0 +1,82 @@
+{
+  "fonts/luxury-fonts": {
+    "id": "luxury-fonts-wordmark",
+    "serviceUrl": "https://www.fiverr.com/magalibigay/design-a-refined-editorial-typographic-logo-and-brand-identity",
+    "affiliateUrl": "https://go.fiverr.com/visit/?bta=1141715&brand=fiverrmarketplace&landingPage=https%253A%252F%252Fwww.fiverr.com%252Fmagalibigay%252Fdesign-a-refined-editorial-typographic-logo-and-brand-identity",
+    "heading": "Give your brand a",
+    "description": "Launch with a custom wordmark that feels at home on",
+    "cta": "Explore logo design",
+    "artwork": {
+      "photos": [
+        {
+          "src": "/images/design-offers/luxury-fonts/silver-glass.webp",
+          "width": 400,
+          "height": 260
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/mirabelle.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/michiko.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/luxury-editorial.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/modern-serif.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/arome.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/elegant-serif.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/the-youth.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/orange-portrait.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/grohko.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/emotive-type.webp",
+          "width": 400,
+          "height": 267
+        },
+        {
+          "src": "/images/design-offers/luxury-fonts/vamour.webp",
+          "width": 400,
+          "height": 267
+        }
+      ],
+      "mascot": {
+        "src": "/images/design-offers/luxury-fonts/designer-mascot.webp",
+        "width": 480,
+        "height": 480
+      }
+    },
+    "headingAccent": "Luxury Look.",
+    "descriptionAccent": "premium packaging",
+    "descriptionSuffix": ", a storefront, or the first screen of your website."
+  }
+}

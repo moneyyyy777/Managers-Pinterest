@@ -2,6 +2,7 @@
 // src/pages/[category]/index.astro
 import fs from 'fs/promises';
 import path from 'path';
+import { formatCollectionTitle } from '../../utils/collection-title.js';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CollectionCard from '../../components/CollectionCard.astro';
 import categories from '../../data/categories.json';
@@ -59,7 +60,7 @@ try {
 
                 collections.push({
                     slug: collectionSlug,
-                    title: info.title || generatedTitle,
+                    title: formatCollectionTitle(generatedTitle, info.title, info.title_page),
                     description: info.description || generatedDescription,
                     image: info.image || 'https://via.placeholder.com/600x400',
                     category: categoryInfo.title,
@@ -107,19 +108,12 @@ try {
   ogImage={collections[0]?.image}
   ogType="website"
 >
-  <section class="container mx-auto px-4 py-8 sm:py-12 max-w-7xl">
+  <section class="category-page container mx-auto px-4 py-8 sm:py-12 max-w-7xl">
     
-    <!-- Хлебные крошки -->
-    <nav class="flex items-center gap-2 text-xs text-neutral-400 mb-8">
-      <a href="/" class="hover:text-white transition">Home</a>
-      <span>/</span>
-      <span class="text-emerald-400 font-medium capitalize">{categoryInfo.title}</span>
-    </nav>
-
     <!-- Заголовок Категории -->
-    <div class="max-w-3xl mb-10 sm:mb-14">
+    <div class="category-intro max-w-3xl mb-10 sm:mb-14">
       <h1 class="text-4xl sm:text-5xl font-black text-white tracking-tight">
-        {categoryInfo.subtitle}
+        {category === "cliparts" ? "Cliparts" : categoryInfo.subtitle}
       </h1>
       <p class="mt-3 text-neutral-400 text-sm sm:text-base leading-relaxed">
         {categoryInfo.description}
@@ -127,7 +121,7 @@ try {
     </div>
 
     <!-- Сетка подборок в правильном порядке -->
-    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="category-grid grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
       {collections.map((item, index) => (
         <CollectionCard
           title={item.title}

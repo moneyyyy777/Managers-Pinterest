@@ -210,6 +210,35 @@
     border-color: #8b5cf6 !important;
 }
 
+/* Кнопка переключения позиции (В начало / В конец) */
+.artify-pos-toggle-btn {
+    font-weight: 800 !important;
+}
+
+.artify-pos-toggle-btn.pos-top {
+    color: #34d399 !important;
+    border-color: rgba(52, 211, 153, 0.5) !important;
+    background: rgba(6, 78, 59, 0.45) !important;
+}
+
+.artify-pos-toggle-btn.pos-top:hover {
+    background: rgba(6, 78, 59, 0.8) !important;
+    border-color: #34d399 !important;
+    color: #ffffff !important;
+}
+
+.artify-pos-toggle-btn.pos-bottom {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.5) !important;
+    background: rgba(120, 53, 15, 0.45) !important;
+}
+
+.artify-pos-toggle-btn.pos-bottom:hover {
+    background: rgba(120, 53, 15, 0.8) !important;
+    border-color: #fbbf24 !important;
+    color: #ffffff !important;
+}
+
 .artify-floating-minimize {
     background: none !important;
     border: none !important;

@@ -22,14 +22,10 @@ const getCategoryImage = (id: string, fallbackUrl: string) => {
 	description="Discover handpicked collections of fonts, Procreate brushes, and SVG cut files."
 >
 
-<section class="container mx-auto px-4 py-12 sm:py-20 max-w-7xl">
+<section class="category-page container mx-auto px-4 py-12 sm:py-20 max-w-7xl">
 
 	<!-- Hero Заголовок -->
-	<div class="max-w-3xl mb-12 sm:mb-16">
-		<span class="text-xs font-bold uppercase tracking-widest text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/50">
-			Creative Asset Hub
-		</span>
-
+	<div class="category-intro max-w-3xl mb-12 sm:mb-16">
 		<h1 class="text-4xl sm:text-6xl font-black text-white mt-4 tracking-tight leading-tight">
 			Discover the best creative assets
 		</h1>
@@ -40,7 +36,7 @@ const getCategoryImage = (id: string, fallbackUrl: string) => {
 	</div>
 
 	<!-- Сетка 3-х главных Разделов -->
-	<div class="grid gap-8 md:grid-cols-3">
+	<div class="category-grid grid gap-8 md:grid-cols-3">
 		{
 			categories.map((category, index) => (
 				<CollectionCard

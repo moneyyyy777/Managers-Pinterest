@@ -11,7 +11,7 @@ const CLOUDFLARE_DIR = path.resolve(PROJECT_ROOT, '..');
 const PINTEREST_ROOT = path.resolve(PROJECT_ROOT, '../../..');
 
 export const CONFIG = {
-    MAIN_DOMAIN: "https://artify-studio.pages.dev",
+    MAIN_DOMAIN: "https://artifystudio.cv",
     BRAND_NAME: "ARTIFY STUDIO",
     MAIN_ACCOUNT_EMAIL: "kalifornialover6@gmail.com",
 

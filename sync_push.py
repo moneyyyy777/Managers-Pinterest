@@ -90,11 +90,12 @@ def sync_artify(commit_msg):
     print("   📥 Подтягиваем обновления с GitHub (artify-studio)...")
     ok, out, err = run(f'{git_cmd_base} -c rebase.empty=drop -c rebase.autoStash=true pull --rebase --autostash origin main', cwd=ARTIFY_DIR)
     if not ok:
+        print(f"   ⚠️ Rebase Artify Studio: {err or out}")
         ok_c, _, _ = run(f'{git_cmd_base} rebase --continue', cwd=ARTIFY_DIR)
         if not ok_c and "up to date" not in (err + out).lower():
             run(f'{git_cmd_base} rebase --abort', cwd=ARTIFY_DIR)
             # Если rebase не прошёл из-за параллельных коммитов — пробуем мягкое слияние (merge)
-            ok_m, out_m, err_m = run(f'{git_cmd_base} pull --no-rebase origin main -m "merge: auto sync remote changes"', cwd=ARTIFY_DIR)
+            ok_m, out_m, err_m = run(f'{git_cmd_base} pull --no-rebase --no-edit origin main', cwd=ARTIFY_DIR)
             if not ok_m:
                 print(f"   ❌ Конфликт при подтягивании artify-studio: {err_m or out_m}")
                 return False
@@ -137,11 +138,12 @@ def sync_managers_pinterest(commit_msg):
         print("   📥 Подтягиваем обновления с GitHub (Managers-Pinterest)...")
         ok_p, out, err = run('git -c rebase.empty=drop -c rebase.autoStash=true pull --rebase --autostash origin main', cwd=ROOT_DIR)
         if not ok_p:
+            print(f"   ⚠️ Rebase Managers Pinterest: {err or out}")
             ok_c, _, _ = run('git rebase --continue', cwd=ROOT_DIR)
             if not ok_c and "up to date" not in (err + out).lower():
                 run('git rebase --abort', cwd=ROOT_DIR)
                 # Если rebase не прошёл — пробуем мягкое слияние (merge)
-                ok_m, out_m, err_m = run('git pull --no-rebase origin main -m "merge: auto sync remote changes"', cwd=ROOT_DIR)
+                ok_m, out_m, err_m = run('git pull --no-rebase --no-edit origin main', cwd=ROOT_DIR)
                 if not ok_m:
                     print(f"   ❌ Конфликт при подтягивании Managers Pinterest: {err_m or out_m}")
                     return False

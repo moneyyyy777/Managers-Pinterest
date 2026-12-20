@@ -65,8 +65,42 @@ const getSlugFromUrl = (url) => {
     return parts[parts.length - 1];
 };
 
+function generateAffiliateDescription(title, category = "", collectionOrYear = "", maybeYear = 2026) {
+    if (!title) return "";
+    let clean = title.trim();
+    clean = clean.replace(/[\s•·|]+(Creative\s*Fabrica|Pixelbuddha).*$/i, '').trim();
+
+    let year = 2026;
+    let collection = "";
+    if (typeof collectionOrYear === "number") {
+        year = collectionOrYear;
+    } else if (typeof collectionOrYear === "string") {
+        if (/^\d{4}$/.test(collectionOrYear.trim())) {
+            year = parseInt(collectionOrYear.trim(), 10);
+        } else {
+            collection = collectionOrYear;
+            if (maybeYear) year = maybeYear;
+        }
+    }
+
+    const lowerCat = (category || "").toLowerCase();
+    const lowerCol = (collection || "").toLowerCase();
+    const lowerTitle = clean.toLowerCase();
+
+    const isFont = lowerCat.includes("font") || lowerCol.includes("font") || lowerTitle.includes("font");
+    const itemType = isFont ? "font" : "graphic";
+
+    let cleanName = clean.replace(new RegExp(`\\s+${itemType}$`, "i"), "").trim();
+    if (!cleanName) cleanName = clean;
+
+    return `Click here and download the ${cleanName} ${itemType} · Window, Mac, Linux · Last updated ${year} · Commercial licence included ✓`;
+}
+
 async function fetchCfPreview(productUrl) {
     try {
+        const isPb = productUrl.includes("pixelbuddha.net");
+        const partner = isPb ? "pixelbuddha" : "creativefabrica";
+
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 6000);
         const resp = await fetch(productUrl, {
@@ -77,7 +111,7 @@ async function fetchCfPreview(productUrl) {
             signal: controller.signal
         });
         clearTimeout(timeoutId);
-        if (!resp.ok) return { title: "", image: "" };
+        if (!resp.ok) return { title: "", image: "", partner };
         const html = await resp.text();
 
         // Извлекаем og:title или <title>
@@ -89,7 +123,9 @@ async function fetchCfPreview(productUrl) {
         } else {
             const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
             if (titleTagMatch) {
-                title = titleTagMatch[1].replace(/\|\s*Creative\s*Fabrica.*/i, '').trim();
+                title = isPb 
+                    ? titleTagMatch[1].replace(/\|\s*Pixelbuddha.*/i, '').trim()
+                    : titleTagMatch[1].replace(/\|\s*Creative\s*Fabrica.*/i, '').trim();
             }
         }
 
@@ -143,7 +179,8 @@ async function fetchCfPreview(productUrl) {
             favorites, 
             favoritesRaw: favoritesRaw || null, 
             designerTags, 
-            designerTagLinks 
+            designerTagLinks,
+            partner
         };
     } catch (e) {
         return { 
@@ -152,7 +189,8 @@ async function fetchCfPreview(productUrl) {
             favorites: null, 
             favoritesRaw: null, 
             designerTags: [], 
-            designerTagLinks: [] 
+            designerTagLinks: [],
+            partner: productUrl.includes("pixelbuddha.net") ? "pixelbuddha" : "creativefabrica"
         };
     }
 }
@@ -272,11 +310,26 @@ async function reconcileCollection(colDir) {
         if (p && p.slug && !trashSlugs.has(p.slug)) allProductsMap.set(p.slug, p);
     }
 
-    // 2. Восстанавливаем с диска все товары, которых не было в allProducts (исключая корзину)
+    // После слияния в products/ могут остаться файлы уже удалённых товаров.
+    // Явное возвращение в collection.json имеет приоритет над старым списком исключений.
+    const colSet = new Set(collectionSlugs);
+    const deletedSlugs = new Set();
+    try {
+        const deleted = await fs.readFile(path.join(colDir, "delete_links.txt"), "utf8");
+        for (const line of deleted.split(/\r?\n/)) {
+            if (!/^https?:\/\//i.test(line.trim())) continue;
+            const url = normalizeProductUrl(line).replace(/\/ref\/[^/]+\/$/, "/");
+            deletedSlugs.add(getSlugFromUrl(url));
+        }
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+    }
+
+    // 2. Восстанавливаем с диска только товары вне корзины и списка удалённых.
     let changed = false;
     for (const file of jsonFiles) {
         const slug = file.replace(/\.json$/i, "");
-        if (trashSlugs.has(slug)) continue;
+        if (trashSlugs.has(slug) || (deletedSlugs.has(slug) && !colSet.has(slug))) continue;
         if (!allProductsMap.has(slug)) {
             try {
                 const singleData = JSON.parse(await fs.readFile(path.join(prodDir, file), "utf8"));
@@ -290,7 +343,6 @@ async function reconcileCollection(colDir) {
     }
 
     // 3. Формируем единый и полный список collectionSlugs
-    const colSet = new Set(collectionSlugs);
     for (const slug of allProductsMap.keys()) {
         if (!colSet.has(slug)) {
             collectionSlugs.push(slug);
@@ -311,6 +363,19 @@ async function reconcileCollection(colDir) {
         if (!linksSlugs.has(slug)) {
             const url = p.canonical || p.url || `https://www.creativefabrica.com/product/${slug}/`;
             linksLines.push(url);
+            changed = true;
+        }
+    }
+
+    // 5.5. Главенствующее правило описания: строго приводим к единому эталонному шаблону
+    const colName = path.basename(colDir);
+    const catName = path.basename(path.dirname(colDir));
+    for (const p of allProducts) {
+        if (!p.description || !p.description.startsWith("Click here and download the")) {
+            if (p.description && !p.fullDescription) {
+                p.fullDescription = p.description;
+            }
+            p.description = generateAffiliateDescription(p.title || p.slug, catName, colName);
             changed = true;
         }
     }
@@ -506,7 +571,7 @@ const server = http.createServer(async (req, res) => {
         try {
             const { stdout, stderr } = await execAsync(cmd, { cwd: WORKSPACE_ROOT, timeout: 90000 });
             const output = (stdout || "").trim() || (stderr || "").trim();
-            const isSuccess = output.includes("ВСЁ ГОТОВО") || (!output.includes("ВНИМАНИЕ: GitHub заблокировал") && !output.includes("Ошибка при отправке"));
+            const isSuccess = output.includes("ВСЁ ГОТОВО");
 
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({
@@ -2927,14 +2992,23 @@ const server = http.createServer(async (req, res) => {
                     ? product.gallery 
                     : (existingObj.gallery && existingObj.gallery.length > 0 ? existingObj.gallery : [cleanImage].filter(Boolean));
 
+                const partner = product.partner || (cleanUrl.includes("pixelbuddha.net") ? "pixelbuddha" : (existingObj.partner || "creativefabrica"));
+
+                const finalTitle = product.title?.trim() || existingObj.title || fallbackTitle;
+                let finalDescription = product.description || "";
+                if (!finalDescription || !finalDescription.startsWith("Click here and download the")) {
+                    finalDescription = generateAffiliateDescription(finalTitle, category);
+                }
+
                 const productObj = {
                     slug,
-                    title: product.title?.trim() || existingObj.title || fallbackTitle,
+                    title: finalTitle,
                     author: product.author?.trim() || existingObj.author || "",
                     canonical: cleanUrl,
                     url: cleanUrl,
-                    description: product.description || existingObj.description || "",
-                    fullDescription: product.fullDescription || existingObj.fullDescription || "",
+                    partner,
+                    description: finalDescription,
+                    fullDescription: product.fullDescription || product.description || existingObj.fullDescription || "",
                     image: cleanImage,
                     gallery: gallery,
                     rating: product.rating ?? existingObj.rating ?? null,
@@ -3084,15 +3158,24 @@ const server = http.createServer(async (req, res) => {
                         return img;
                     });
 
+                    const partner = item.partner || (cleanUrl.includes("pixelbuddha.net") ? "pixelbuddha" : (existingObj.partner || "creativefabrica"));
+
                     const fallbackTitle = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                    const finalTitle = item.title?.trim() || existingObj.title || fallbackTitle;
+                    let finalDescription = item.description || "";
+                    if (!finalDescription || !finalDescription.startsWith("Click here and download the")) {
+                        finalDescription = generateAffiliateDescription(finalTitle, category);
+                    }
+
                     const productObj = {
                         slug,
-                        title: item.title?.trim() || existingObj.title || fallbackTitle,
+                        title: finalTitle,
                         author: item.author?.trim() || existingObj.author || "",
                         canonical: cleanUrl,
                         url: cleanUrl,
-                        description: item.description || existingObj.description || "",
-                        fullDescription: item.fullDescription || existingObj.fullDescription || "",
+                        partner,
+                        description: finalDescription,
+                        fullDescription: item.fullDescription || item.description || existingObj.fullDescription || "",
                         image: cleanImage,
                         gallery: cleanGallery,
                         rating: item.rating ?? existingObj.rating ?? null,

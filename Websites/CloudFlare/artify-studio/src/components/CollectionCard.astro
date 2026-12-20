@@ -25,11 +25,11 @@ const {
 
 <a 
 	href={href}
-	class="group block overflow-hidden rounded-2xl border border-neutral-800 bg-[#121212] transition duration-300 hover:-translate-y-1 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-950/20 flex flex-col justify-between"
+	class="collection-card group block overflow-hidden rounded-2xl border border-neutral-800 bg-[#121212] transition duration-300 hover:-translate-y-1 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-950/20 flex flex-col justify-between"
 >
 	<div>
 		<!-- Обложка подборки -->
-		<div class="aspect-[16/10] overflow-hidden bg-neutral-900 relative">
+		<div class="collection-cover aspect-[16/10] overflow-hidden bg-neutral-900 relative">
 			<img
 				src={optimizeImageUrl(image)}
 				alt={title}
@@ -41,13 +41,13 @@ const {
 				class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
 			/>
 			<!-- Мягкий градиент -->
-			<div class="absolute inset-0 bg-gradient-to-t from-[#121212] via-transparent to-transparent opacity-80"></div>
+			<div class="collection-cover-shade absolute inset-0 bg-gradient-to-t from-[#121212] via-transparent to-transparent opacity-80"></div>
 		</div>
 
 		<!-- Контент подборки -->
-		<div class="p-6">
-			<div class="mb-3 flex items-center justify-between">
-				<span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 bg-emerald-950/80 px-2.5 py-0.5 rounded-full border border-emerald-800/40">
+		<div class="collection-card-copy p-6">
+			<div class="collection-card-meta mb-3 flex items-center justify-between">
+				<span class="collection-category text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 bg-emerald-950/80 px-2.5 py-0.5 rounded-full border border-emerald-800/40">
 					{category}
 				</span>
 
@@ -71,7 +71,7 @@ const {
 	</div>
 
 	<!-- Безопасная стрелочка без сбоев кодировки -->
-	<div class="px-6 pb-6 pt-0 flex items-center text-xs font-bold text-emerald-400 group-hover:translate-x-1 transition duration-200">
+	<div class="collection-link px-6 pb-6 pt-0 flex items-center text-xs font-bold text-emerald-400 group-hover:translate-x-1 transition duration-200">
 		<span>Explore Section</span>
 		<span class="ml-1">&rarr;</span>
 	</div>

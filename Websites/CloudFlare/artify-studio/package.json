@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "check:catalog": "node scripts/check-catalog.js",
     "preview": "astro preview",
     "astro": "astro",
     "admin": "node scripts/admin/server.js",

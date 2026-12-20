@@ -97,13 +97,16 @@ export async function POST(request) {
       const siteDir = path.join(root, 'Websites', 'CloudFlare', 'artify-studio');
       const isWin = process.platform === 'win32';
       const cmd = isWin ? 'npx.cmd' : 'npx';
-      const child = spawn(cmd, ['astro', 'dev', '--port', '4321', '--host'], {
-        cwd: siteDir,
-        detached: true,
-        stdio: 'ignore',
-        shell: isWin
-      });
-      child.unref();
+      const siteRunning = await checkPortOpen(4321, '127.0.0.1', 500);
+      if (!siteRunning) {
+        const child = spawn(cmd, ['astro', 'dev', '--port', '4321', '--host'], {
+          cwd: siteDir,
+          detached: true,
+          stdio: 'ignore',
+          shell: isWin
+        });
+        child.unref();
+      }
 
       if (service === 'site') {
         return NextResponse.json({
@@ -125,18 +128,21 @@ export async function POST(request) {
         );
       }
 
-      const nodeBin = process.execPath || 'node';
-      const child = spawn(nodeBin, ['scripts/admin/server.js'], {
-        cwd: adminDir,
-        detached: true,
-        stdio: 'ignore'
-      });
-      child.unref();
+      const adminRunning = await checkPortOpen(3333, '127.0.0.1', 500);
+      if (!adminRunning) {
+        const nodeBin = process.execPath || 'node';
+        const child = spawn(nodeBin, ['scripts/admin/server.js'], {
+          cwd: adminDir,
+          detached: true,
+          stdio: 'ignore'
+        });
+        child.unref();
+      }
 
       return NextResponse.json({
         success: true,
         service,
-        message: 'Admin server started on port 3333'
+        message: service === 'all' ? 'Admin and local site launch requested' : 'Admin launch requested'
       });
     }
 

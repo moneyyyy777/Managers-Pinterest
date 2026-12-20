@@ -4,6 +4,7 @@ dist/
 # generated types & cache
 .astro/
 .cache/
+.wrangler/
 
 # dependencies
 node_modules/
@@ -19,7 +20,8 @@ pnpm-debug.log*
 
 # environment variables
 .env
-.env.production
+.env.*
+!.env.example
 
 # macOS-specific files
 .DS_Store

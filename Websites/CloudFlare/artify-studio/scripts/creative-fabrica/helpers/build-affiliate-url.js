@@ -1,4 +1,4 @@
-// scripts/creative-fabrica/helpers/build-affiliate-url.js
+import { CREATIVE_FABRICA_REF_ID } from "../../../src/utils/creative-fabrica-config.js";
 
 /**
  * Генерирует правильную партнерскую ссылку для Creative Fabrica
@@ -7,7 +7,7 @@
  * @param {string} refId - твой ID партнера
  * @returns {string} - готовая ссылка
  */
-export function buildAffiliateUrl(slug, campaign = "", refId = "8122976") {
+export function buildAffiliateUrl(slug, campaign = "", refId = CREATIVE_FABRICA_REF_ID) {
     if (!slug) return "";
 
     // Базовая партнерская ссылка

@@ -22,7 +22,7 @@ import Wordmark from './Wordmark.astro';
   <a class="promo-link" href={telegram.popupUrl} target="_blank" rel="noopener noreferrer" aria-label="Join on Telegram">
     <div class="promo-copy">
       <div class="promo-brand"><Wordmark /></div>
-      <h2 id="telegram-title">Everything<br class="promo-break" /> for <span>Designers</span></h2>
+      <h2 id="telegram-title"><span>Everything for</span> <span class="promo-title-accent">Designers</span></h2>
       <p id="telegram-description">Discover handpicked fonts, mockups, and Procreate brushes in our Telegram channel.</p>
       <span class="promo-cta">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="currentColor">
@@ -53,35 +53,23 @@ import Wordmark from './Wordmark.astro';
   const floatingLink = document.querySelector<HTMLAnchorElement>('[data-telegram-float]');
   const shownKey = 'artify-telegram-shown-in-tab';
   const clickedKey = 'artify-telegram-clicked-in-tab';
-  const visitKey = 'artify-telegram-first-entry';
-  const firstShowDelay = 8_000;
-  const reloadShowDelay = 12_000;
-  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  const isReload = navigation?.type === 'reload';
+  const countKey = 'artify-telegram-interactions';
+  const clickThreshold = 3;
+  let clickCount = 0;
   let shownThisPage = false;
   let clickedThisPage = false;
-  let delayElapsed = false;
+
+  try {
+    clickCount = Number(sessionStorage.getItem(countKey)) || 0;
+  } catch {
+    // Count clicks in memory when session storage is unavailable.
+  }
 
   function hasSessionFlag(key: string) {
     try {
       return sessionStorage.getItem(key) === '1';
     } catch {
       return false;
-    }
-  }
-
-  function remainingDelay() {
-    if (isReload) return Math.max(0, reloadShowDelay - performance.now());
-
-    const now = Date.now();
-    const currentEntry = now - performance.now();
-
-    try {
-      const firstEntry = Number(sessionStorage.getItem(visitKey)) || currentEntry;
-      sessionStorage.setItem(visitKey, String(firstEntry));
-      return Math.max(0, firstEntry + firstShowDelay - now);
-    } catch {
-      return Math.max(0, currentEntry + firstShowDelay - now);
     }
   }
 
@@ -110,9 +98,8 @@ import Wordmark from './Wordmark.astro';
   }
 
   function maybeShow() {
-    if (!delayElapsed || shownThisPage || document.hidden || clickedThisPage) return;
-    if (hasSessionFlag(clickedKey) || (!isReload && hasSessionFlag(shownKey))) return;
-    if (document.activeElement !== document.body) return;
+    if (clickCount < clickThreshold || shownThisPage || document.hidden || clickedThisPage) return;
+    if (hasSessionFlag(clickedKey) || hasSessionFlag(shownKey)) return;
     if (document.querySelector('dialog[open]')) return;
     openPromo();
   }
@@ -134,12 +121,41 @@ import Wordmark from './Wordmark.astro';
       report('telegram_popup_click');
       dialog.close();
     });
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!event.isTrusted || !(target instanceof Element) || target.closest('dialog, [data-telegram-open], [data-telegram-float], astro-dev-toolbar')) return;
+
+      floatingLink?.dispatchEvent(new CustomEvent('artify:mascot-react', { detail: { type: 'click' } }));
+      if (clickCount >= clickThreshold || shownThisPage || hasSessionFlag(shownKey) || clickedThisPage || hasSessionFlag(clickedKey)) return;
+
+      clickCount += 1;
+      try {
+        sessionStorage.setItem(countKey, String(clickCount));
+      } catch {
+        // The in-memory count remains available on this page.
+      }
+      const anchor = target.closest<HTMLAnchorElement>('a[href]');
+      const navigatesHere = anchor && (!anchor.target || anchor.target === '_self') &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+        (anchor.pathname !== location.pathname || anchor.search !== location.search || anchor.origin !== location.origin);
+
+      window.setTimeout(() => {
+        if (!navigatesHere || event.defaultPrevented) maybeShow();
+      }, 0);
+    }, { capture: true });
+
+    document.addEventListener('pointerover', (event) => {
+      const card = event.target instanceof Element
+        ? event.target.closest('.product-card, .collection-card')
+        : null;
+      if (!card || event.pointerType === 'touch' ||
+          (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
+
+      floatingLink?.dispatchEvent(new CustomEvent('artify:mascot-react', { detail: { type: 'card-hover' } }));
+    });
+
     document.addEventListener('visibilitychange', maybeShow);
-    document.addEventListener('focusout', () => window.setTimeout(maybeShow, 0));
-    window.setTimeout(() => {
-      delayElapsed = true;
-      maybeShow();
-    }, remainingDelay());
+    maybeShow();
   }
 </script>
 
@@ -286,19 +302,21 @@ import Wordmark from './Wordmark.astro';
   }
 
   .promo-copy h2 {
+    display: grid;
+    justify-items: start;
+    gap: 0.18em;
     margin: 0;
     font-size: clamp(2.15rem, 4.55vw, 4rem);
     font-weight: 900;
-    line-height: 0.98;
+    line-height: 1.08;
     letter-spacing: -0.04em;
   }
 
-  .promo-copy h2 span {
+  .promo-title-accent {
     padding: 0 0.16em 0.07em;
     background: linear-gradient(#fff098, #ffd01b 57%, #ffb111);
     border-radius: 0.68em;
     box-shadow: inset 0 2px 5px #fff9, 0 3px 0 #e89a1d;
-    box-decoration-break: clone;
   }
 
   .promo-copy > p {
@@ -426,7 +444,6 @@ import Wordmark from './Wordmark.astro';
     .telegram-promo { border-radius: 1.35rem; }
     .promo-art { grid-row: 1; width: min(65%, 12rem, 28dvh); }
     .promo-brand { --wordmark-width: 5.5rem; margin-bottom: 0.85rem; }
-    .promo-break { display: none; }
     .promo-loop-top { top: 0; }
     .promo-loop-bottom { bottom: 0; }
     .promo-copy > p { margin: 0.8rem 0 1rem; }

@@ -1,5 +1,5 @@
 // scripts/backup.js
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -20,8 +20,13 @@ const backupPath = path.join(BACKUPS_DIR, backupName);
 console.log(`\n📦 Создаю легкий ZIP-бэкап проекта...`);
 
 try {
-    // Архивируем всё, ИСКЛЮЧАЯ тяжелый мусор (node_modules, .astro, dist, старые бэкапы)
-    execSync(`zip -r "${backupPath}" . -x "node_modules/*" ".astro/*" ".git/*" "backups/*" "dist/*"`);
+    const exclusions = [
+        "node_modules/*", ".astro/*", ".cache/*", ".wrangler/*", "backups/*", "dist/*",
+        ".git", ".git/*", ".git_subrepo_backup/*", ".env*", "google-key.json", ".DS_Store"
+    ];
+    execFileSync("zip", ["-qr", backupPath, ".", "-x", ...exclusions,
+        ...exclusions.map(pattern => `*/${pattern}`)]);
+    execFileSync("zip", ["-T", backupPath]);
     
     const stats = fs.statSync(backupPath);
     const fileSizeInMB = (stats.size / (1024 * 1024)).toFixed(2);
@@ -32,4 +37,5 @@ try {
     console.log(`💡 Подсказка: скопируй этот файл на Яндекс.Диск или Google Drive.\n`);
 } catch (e) {
     console.error(`❌ Ошибка создания бэкапа:`, e.message);
+    process.exitCode = 1;
 }
