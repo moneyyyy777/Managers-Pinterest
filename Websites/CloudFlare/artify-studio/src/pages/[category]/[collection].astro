@@ -603,6 +603,11 @@ const getProductFilters = (product) => {
       }
     });
 
+    if (productsGrid) {
+      productsGrid.dataset.listMode = currentSearch ? 'search' : currentFilter;
+      productsGrid.dispatchEvent(new Event('catalog:updated'));
+    }
+
     // Обновляем карточку Creative Fabrica Search
     const cfCard = document.getElementById('cf-search-card');
     if (cfCard) {

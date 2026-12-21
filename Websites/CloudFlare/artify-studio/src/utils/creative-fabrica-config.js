@@ -1,6 +1,6 @@
 // Affiliate Configuration for Artify Studio
 // Creative Fabrica affiliate ref ID
-export const CREATIVE_FABRICA_REF_ID = "15561914";
+export const CREATIVE_FABRICA_REF_ID = "8122976";
 
 // Pixelbuddha affiliate ref ID (?ref=...)
 export const PIXELBUDDHA_REF_ID = "7pXk1";

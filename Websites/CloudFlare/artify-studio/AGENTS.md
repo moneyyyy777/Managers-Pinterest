@@ -58,6 +58,68 @@ Artify Studio — англоязычный каталог для дизайне�
 - GA4 получает `design_offer_view` один раз на вставку при видимости от 50% и `design_offer_click` при переходе. Сохраняй `collection`, `offer_id`, `placement`, `affiliate_link` и для клика `offer_surface` (`cta`, `collage`, `mascot`), `link_domain`. Первое размещение называется `after_first_products`. Позиции для повторов кодируются отдельно.
 - [telegram.json](src/data/telegram.json) разделяет `popupUrl` и `mascotUrl`. Проверяй `telegram_popup_view`, `telegram_popup_click`, `telegram_floating_click`. При автоматизированной проверке перехвати внешние запросы к аналитике и переходы, чтобы тестовые клики не попали в отчёты.
 
+## CTR карточек по всему каталогу
+
+[BaseLayout.astro](src/layouts/BaseLayout.astro) подключает [catalog-analytics.ts](src/scripts/catalog-analytics.ts). [Шаблон подборки](src/pages/%5Bcategory%5D/%5Bcollection%5D.astro) после поиска или фильтрации обновляет `data-list-mode` и вызывает `catalog:updated`. Сохраняй этот вызов при изменении сортировки. Учитываются карточки главной, категорий и товарных подборок. Навигация, Fiverr, Telegram и Search More в нумерацию не входят.
+
+- `view_item_list` отправляет массив видимых карточек. Порог — 50% площади карточки в области просмотра при открытой видимой вкладке. Повторная прокрутка не добавляет показ той же карточки на той же позиции в том же режиме до перезагрузки. Поиск передаёт только режим `search`, без запроса. Для разных запросов действует та же дедупликация.
+- `select_item` учитывает каждый переход по ссылке карточки, включая клавиатуру и среднюю кнопку. Стрелки галереи не считаются. Для детализации клика используй `customEvent:product_slug`, `customEvent:offer_surface` (image, copy, cta), `customEvent:slide_number` (с 1, только галерея) и `customEvent:collection`. На внутренних карточках вместо slug товара передаётся путь назначения.
+- При запросе статистики используй Google Analytics by Loopthink без браузера, ресурс Artify Studio `554908190`. В `ga4_report` задай даты, метрики `itemsViewedInList`, `itemsClickedInList` и разрезы ниже. Для одной подборки используй `dimensionFilter` с полями `field=itemListId`, `matchType=EXACT`, `value=christmas/bundles`. Проверяй полноту выдачи и пагинацию. Для итогов по сайту убери фильтр подборки.
+
+| Поле отчёта | Что содержит |
+| --- | --- |
+| `hostName` | Для публичной витрины оставь `artifystudio.cv` и при необходимости `www.artifystudio.cv`. Новые события отключены на localhost и loopback. |
+| `itemListId` | Путь без крайних слешей, например `christmas/bundles`, `fonts` или `home`. |
+| `itemListName` | `all` для основной выдачи, ID фильтра или `search`. |
+| `itemListPosition` | Поле `index`, с 1 в текущей выдаче с учётом CSS order, без скрытых товаров. |
+| `itemId` | Slug товара, например `groovy-retro-christmas`, или путь категории/подборки. В покупках Ko-fi используется другой ID — код Ko-fi. |
+| `itemBrand`, `itemCategory` | Площадка Ko-fi, Creative Fabrica, Pixelbuddha или Artify Studio и тип `product`, `collection` или `category`. |
+
+**CTR = 100 × сумма itemsClickedInList / сумма itemsViewedInList**. При нуле показов укажи «нет данных». Не дели на page_view или eventCount, один пакет может учитывать несколько карточек. Для сравнения товаров выбирай одинаковые даты, подборку и режим, показывай позицию и объём выборки. При необходимости добавь `deviceCategory` отдельным разрезом. Повторные и быстрые клики возможны даже без зарегистрированного показа. События `kofi_product_*` и автоматический `click` оставлены для прежних отчётов, не суммируй их с новой серией. Данные появятся только после публикации, прошлые показы восстановить нельзя.
+
+## Ko-fi — статистика карточек и продаж
+
+На 20.12.2026 вебхук опубликован в режиме `live`. Тестовый Shop Order прошёл проверку Google в режиме `test`, в D1 подтверждена запись `test:…` со статусом `sent`. Первую реальную покупку ещё нужно сверить с GA4. Перед выводами проверяй текущие данные за указанный период.
+
+### Где смотреть статистику
+
+- [GA4 Artify Studio](https://analytics.google.com/analytics/web/#/p554908190/admin) — ресурс `554908190`, веб-поток `15802258727`, идентификатор `G-VWK8W88VNL`. В «Отчётах в реальном времени» смотри последние 30 минут. Для разбивок за период используй «Исследования» → «Свободная форма». В «Администратор» → «Просмотр данных» → «Специальные определения» зарегистрированы четыре параметра уровня события из таблицы ниже.
+- Через Google Analytics by Loopthink проверь `connection_status` → `ga4_list_properties` → `ga4_metadata`. Для `ga4_realtime_report` запроси `eventName` и `eventCount`. Для `ga4_report` укажи даты явно, включая `endDate: "today"`, если нужен сегодняшний день. Выполняй запросы отдельно. Пустой отчёт сам по себе не доказывает отсутствие продаж.
+- Пример товара — [Groovy Retro Christmas](https://ko-fi.com/s/406b0d1ace), код `406b0d1ace`, slug `groovy-retro-christmas`, подборка `christmas/bundles`. Код берётся из конца `canonical` в [kofi-products.json](src/data/kofi-products.json) и сопоставляется с `shop_items[].direct_link_code`.
+
+| Что проверить | Разрезы GA4 для Loopthink | Метрики и фильтр |
+| --- | --- | --- |
+| Показы и переходы | `eventName`, `customEvent:product_slug`, `customEvent:collection` | `eventCount`, имя события начинается с `kofi_product_`. Для CTR сложи события каждого типа по одному товару и подборке. |
+| Место клика и фото | Добавь `customEvent:offer_surface` и `customEvent:slide_number` | `eventCount` для `kofi_product_click`. Значения `cta` — кнопка, `copy` — текст, `image` — изображение. Номер слайда начинается с 1 и приходит только для фото. |
+| Оплаченные заказы и выручка | `transactionId`, `currencyCode` | `ecommercePurchases`, `purchaseRevenue`, ID транзакции начинается с `kofi-`. Уточняй валюту отчёта GA4 при сверке с валютой платежа. |
+| Количество купленных единиц | `itemId`, `itemName` | `itemsPurchased`, фильтр по коду товара, например `itemId = 406b0d1ace`. Количество единиц может отличаться от числа заказов. |
+
+[ProductCard.astro](src/components/ProductCard.astro) отправляет `kofi_product_view` один раз при видимости от 50% карточки за загрузку страницы. `kofi_product_click` учитывает каждый переход по ссылке, в том числе средней кнопкой мыши. Перелистывание галереи не считается переходом. CTR = клики / показы × 100% при ненулевом числе показов. Это отношение событий, а не доля уникальных людей. При локальных проверках блокируй запросы аналитики и внешние переходы.
+
+### Как сверять реальные продажи
+
+1. В [Ko-fi → Payments & orders](https://ko-fi.com/manage/supportreceived) проверь оплаченный заказ, дату, сумму, валюту и товары. В [Webhooks](https://ko-fi.com/manage/webhooks) должен стоять `https://artifystudio.cv/api/kofi-webhook`. [Pages Function](functions/api/kofi-webhook.js) принимает POST формы с JSON в поле `data`. [Обработчик](src/utils/kofi-webhook.js) проверяет токен и отправляет `purchase` только для `Shop Order` с положительной суммой. Чаевые, подписки и нулевые заказы пропускаются с HTTP 200.
+2. В [Cloudflare → artifystudio → Settings → Production](https://dash.cloudflare.com/592a4873086075a3a248fff434522f43/pages/view/artifystudio/settings/production) проверь `KOFI_MODE=live`, привязку `KOFI_DB` → `artify-kofi-receipts` и наличие Secrets `KOFI_VERIFICATION_TOKEN`, `GA4_API_SECRET`. Источники — Ko-fi Webhooks и GA4 → «Потоки данных» → Artify Studio → «Секретный ключ API для Measurement Protocol». Значения секретов, тело заказа и данные покупателей не копируй в отчёты, Git, логи или чат. После изменения настроек проверь успешный новый деплой в [Deployments](https://dash.cloudflare.com/592a4873086075a3a248fff434522f43/pages/view/artifystudio).
+3. В [D1 → Console](https://dash.cloudflare.com/592a4873086075a3a248fff434522f43/workers/d1/databases/0eb29bfb-ee75-48e8-8779-ba86d0f2f5f0/console) выполни запрос ниже. Это сводка последних статусов доставки по ключам за 7 суток UTC. В D1 нет сумм, позиций заказа и истории всех попыток.
+
+```sql
+SELECT substr(id, 1, instr(id, ':') - 1) AS mode, state,
+       COUNT(*) AS receipts, datetime(MAX(updated), 'unixepoch') AS last_utc
+FROM kofi_receipts
+WHERE updated >= unixepoch() - 7 * 86400
+GROUP BY mode, state
+ORDER BY last_utc DESC;
+```
+
+4. Для конкретного платежа сопоставь `kofi_transaction_id` (запасной вариант — `message_id`) с `transaction_id = kofi-<id>` в GA4 и ключом `live:kofi-<id>` в D1. В режиме `live` статус `sent` означает ответ HTTP 2xx от Google. Подтверди появление события и выручки в GA4 отдельно. Для одной известной позиции передаётся `product_slug`, цена за единицу вычисляется из общей суммы и количества. В заказе с несколькими позициями проверяй массив `items` по `itemId`. Не приписывай всю сумму каждой позиции.
+5. Отдельный `client_id` формируется из ID транзакции. Вебхук охватывает весь магазин, поэтому нельзя установить, какой клик привёл к покупке. Бесплатные скачивания, тип лицензии и возвраты этот обработчик не отслеживает. Не определяй лицензию по цене.
+
+### Диагностика и безопасная проверка
+
+- Начни с `node --test tests/kofi-webhook.test.js` ([тесты](tests/kofi-webhook.test.js) используют SQLite в памяти и подменяют Google). `npm run build` проверяет витрину. Компиляцию Functions отдельно проверяй в журнале Pages. GET на адрес вебхука даёт 405, POST формы без верного токена — 403 при настроенном секрете. Для 400, 413 и 415 проверь структуру, размер и тип запроса.
+- При 503 проверь Secrets, режим, D1 и журнал деплоя. `pending` означает обработку, повтор может занять запись через 30 секунд. `network_error`, `timeout` и `http_…` относятся к запросу Google, `invalid_response` или код с путём поля — к проверке ответа, `storage_error` — к записи результата. Ko-fi повторяет доставку при отсутствии 200. Не удаляй записи `sent` для повторной отправки.
+- **Не нажимай Send shop order test при live** — демонстрационный заказ может попасть в выручку. Для интеграционного теста используй отдельное тестовое окружение с `KOFI_MODE=test`. В этом режиме все заказы идут только в валидатор Google `/debug/mp/collect`, реальные продажи за это время не попадут в GA4 автоматически. Проверь `test:…` → `sent` в D1 и отсутствие тестовой покупки в GA4. После проверки сверь рабочий URL Ko-fi, режим `live` и активный деплой. В рабочем режиме используй для сверки только настоящие платежи.
+
 ## Инструменты команды
 
 - `scripts/admin/server.js` и `scripts/admin/index.html` — локальный API и интерфейс. `scripts/admin/rebuild-collection.cjs` переписывает несколько файлов подборки. Уточни целевую папку и сделай копию до запуска. Отдельный менеджер лежит в `../../../manager_gui/` и работает на порту 3001.
