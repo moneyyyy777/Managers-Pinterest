@@ -54,10 +54,19 @@ try {
 
 // 2. Загружаем JSON товаров
 const featured = kofiProducts[collectionKey as keyof typeof kofiProducts] ?? [];
-const products = [];
-for (const item of featured) {
-    products.push({ ...item, partner: 'kofi' });
+const studioProducts = [];
+// Keep the Ko-fi product and purchase ID in one place across collections.
+for (const item of Object.values(kofiProducts).flat()) {
+    if (!('alsoIn' in item)) continue;
+    const filters = item.alsoIn[collectionKey as keyof typeof item.alsoIn];
+    if (filters) studioProducts.push({ ...item, filters, partner: 'kofi' });
 }
+for (const item of featured) {
+    studioProducts.push({ ...item, partner: 'kofi' });
+}
+// Alternate only in the default list, preserving the editorial order of both sources.
+const products = [];
+let nextStudio = 0;
 for (const slug of orderSlugs) {
     try {
         const productData = await fs.readFile(path.join(collectionDir, 'products', `${slug}.json`), 'utf8');
@@ -70,10 +79,15 @@ for (const slug of orderSlugs) {
         if (!partnerVisibility.pixelbuddha && isPixelbuddha) continue;
 
         if (parsed.title && !parsed.title.includes('www.creativefabrica.com')) {
+            if (!isPixelbuddha && nextStudio < studioProducts.length) {
+                products.push(studioProducts[nextStudio++]);
+            }
             products.push(parsed);
         }
     } catch (e) {}
 }
+
+products.push(...studioProducts.slice(nextStudio));
 
 const catTitle = category.charAt(0).toUpperCase() + category.slice(1);
 
@@ -284,7 +298,7 @@ const getProductFilters = (product) => {
 <BaseLayout
   title={`${titleName} - Artify Studio`}
   description={descriptionText}
-  ogImage={products.find(product => !product.offer)?.image ?? products[0]?.image}
+  ogImage={products.find(product => !product.offer && !product.alsoIn)?.image ?? products[0]?.image}
   ogType="website"
 >
   <section class="collection-page container mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12 max-w-7xl">

@@ -1,4 +1,30 @@
 {
+  "planners/planners": [
+    {
+      "slug": "magical-year-2027",
+      "title": "⚡ Harry Potter 2027 Planner — A Magical Year",
+      "freeSample": "Made with love by Artify Studio",
+      "description": "🦉 Your Hogwarts letter has finally arrived! Relive the magic of your childhood with 360 pages, 12 vintage newspapers and 28 printable scrapbooking sheets. ✨",
+      "sampleNote": "💛 For the free guide, choose “Guide PDF | How to Use” on Ko-fi. The full journal is sold separately.",
+      "canonical": "https://ko-fi.com/s/2340685f8f",
+      "image": "https://storage.ko-fi.com/cdn/useruploads/display/1419e223-5617-424d-afe2-d801c0f18744_magical-year-2027-preview.jpg",
+      "gallery": [
+        "https://storage.ko-fi.com/cdn/useruploads/display/57dcc6f9-140c-44cc-b7e6-be8e9fcb7f81_02-navigation.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/5cdcc2f4-c418-402a-a4a7-7aa7d787274d_03-daily-log.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/1a5d24cc-ad92-4c03-a39c-a8016107e394_04-mood-and-habits.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/c1b26f9f-46d5-4ad5-a796-23f6d0ba6c16_05-keepsakes.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/b2d12027-7804-4720-80df-afe47f63cdc8_06-task-migration.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/b09d7f05-f8d1-4c57-ad69-d12a326b1fff_magical-year-2027-how-to-use.jpg",
+        "https://storage.ko-fi.com/cdn/useruploads/display/5562cf2d-b58a-4951-9a8f-40445a0abc46_magical-year-2027-months.jpg"
+      ],
+      "semanticTags": ["The Owl Post", "Harry Potter 2027 digital planner", "Hogwarts printable journal", "bullet journal", "Christmas scrapbook", "weekly planner", "mood tracker", "habit tracker", "fillable PDF"],
+      "filters": ["digital", "wellness"],
+      "alsoIn": {
+        "planners/bullet-journal": ["weekly-spreads", "habit-trackers", "monthly-calendar", "dot-grid", "mood-wellness", "digital-goodnotes"],
+        "christmas/bundles": ["vintage-ephemera", "cozy-hygge"]
+      }
+    }
+  ],
   "christmas/bundles": [
     {
       "slug": "capcut-pro-holiday",

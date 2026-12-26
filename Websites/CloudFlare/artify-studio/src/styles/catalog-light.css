@@ -163,6 +163,49 @@
 	transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+.catalog-light [data-kofi-product="magical-year-2027"] .carousel-scroll-container img {
+	object-fit: contain;
+	background: #342921;
+}
+
+/* Perch the owl on the photo edge without intercepting gallery swipes. */
+.catalog-light [data-kofi-product="magical-year-2027"] {
+	--owl-size: clamp(5rem, 26%, 6.75rem);
+	overflow: visible;
+
+	& > :first-child {
+		border-radius: 1.2rem 1.2rem 0 0;
+	}
+
+	& .carousel-counter {
+		left: 0.75rem;
+		right: auto;
+	}
+
+	& .product-card-copy {
+		position: relative;
+		border-radius: 0 0 1.2rem 1.2rem;
+	}
+
+	& .product-card-copy::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		right: -0.875rem;
+		width: var(--owl-size);
+		aspect-ratio: 1;
+		background: url("/images/artify-owl-post.webp") center / contain no-repeat;
+		transform: translateY(-69%) scaleX(-1);
+		filter: drop-shadow(0 3px 3px #281b2d38);
+		pointer-events: none;
+	}
+
+	& h3 {
+		padding-right: calc(var(--owl-size) - 1.75rem);
+		text-wrap: balance;
+	}
+}
+
 .catalog-light [data-paid-offer] .product-card-action span {
 	background: var(--catalog-focus);
 	color: var(--catalog-surface);

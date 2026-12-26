@@ -64,6 +64,18 @@ test('debug only, no buyer data, one request per transaction', async t => {
   assert.equal(event.params.items[0].price, 9.78);
 });
 
+test('the journal maps to one purchase item across all placements', async t => {
+  const { send, mock } = setup(t);
+  const shop_items = [{ direct_link_code: '2340685f8f', quantity: 1 }];
+  assert.equal(await send({ amount: '0.00', shop_items }), 200);
+  assert.equal(mock.callCount(), 0);
+  assert.equal(await send({ amount: '2.99', shop_items }), 200);
+  const { params } = JSON.parse(mock.calls[0].arguments[1].body).events[0];
+  assert.equal(params.product_slug, 'magical-year-2027');
+  assert.equal(params.items[0].item_id, '2340685f8f');
+  assert.equal(params.items[0].price, 2.99);
+});
+
 test('paid holiday offer maps to its own catalog slug and purchase item', async t => {
   const { send, mock } = setup(t);
   assert.equal(await send({
