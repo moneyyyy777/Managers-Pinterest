@@ -168,9 +168,17 @@
 	background: #342921;
 }
 
-/* Perch the owl on the photo edge without intercepting gallery swipes. */
+/* Let the hat sit above the cover without touching the filters. */
+.catalog-light .collection-filters:has(+ #products-grid[data-list-mode="all"] [data-kofi-product="magical-year-2027"]),
+.catalog-light .collection-filters:has(+ #products-grid:not([data-list-mode]) [data-kofi-product="magical-year-2027"]) {
+	margin-bottom: 2.5rem;
+}
+
+/* The ornaments leave the gallery free for taps and swipes. */
 .catalog-light [data-kofi-product="magical-year-2027"] {
 	--owl-size: clamp(5rem, 26%, 6.75rem);
+	--hat-size: clamp(3.75rem, 19%, 4.75rem);
+	position: relative;
 	overflow: visible;
 
 	& > :first-child {
@@ -187,22 +195,43 @@
 		border-radius: 0 0 1.2rem 1.2rem;
 	}
 
-	& .product-card-copy::before {
+	& .product-card-copy::before,
+	&::before {
 		content: "";
 		position: absolute;
 		top: 0;
-		right: -0.875rem;
-		width: var(--owl-size);
 		aspect-ratio: 1;
-		background: url("/images/artify-owl-post.webp") center / contain no-repeat;
-		transform: translateY(-69%) scaleX(-1);
+		background: center / contain no-repeat;
 		filter: drop-shadow(0 3px 3px #281b2d38);
 		pointer-events: none;
 	}
 
+	& .product-card-copy::before {
+		z-index: 1;
+		right: -0.875rem;
+		width: var(--owl-size);
+		background-image: url("/images/artify-owl-post.webp");
+		transform: translateY(-69%) scaleX(-1);
+	}
+
+	&::before {
+		z-index: 1;
+		left: -0.875rem;
+		width: var(--hat-size);
+		background-image: url("/images/artify-sorting-hat.webp");
+		transform: translateY(-46%) rotate(-12deg);
+	}
+
+	/* Only the first line needs to clear the owl’s boots. */
+	& h3::before {
+		content: "";
+		float: right;
+		width: calc(var(--owl-size) - 1.75rem);
+		height: 1.25rem;
+	}
+
 	& h3 {
-		padding-right: calc(var(--owl-size) - 1.75rem);
-		text-wrap: balance;
+		text-wrap: pretty;
 	}
 }
 

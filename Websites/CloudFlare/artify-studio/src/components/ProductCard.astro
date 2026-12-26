@@ -1,5 +1,6 @@
 ---
 // src/components/ProductCard.astro
+import JournalSparks from './JournalSparks.astro';
 import { buildAffiliateUrl } from '../utils/build-affiliate-url.js';
 import { optimizeImageUrl } from '../utils/image-optimizer.js';
 
@@ -161,7 +162,7 @@ const images = rawImages.map(img => ({
 			</span>
 		</div>
 	</a>
-
+	{isKofi && product.slug === "magical-year-2027" && <JournalSparks />}
 </div>
 <script>
     import { optimizeImageUrl } from "../utils/image-optimizer.js";
