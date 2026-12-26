@@ -59,14 +59,18 @@ const previewImage = new URL(ogImage || '/artify-social-preview.jpg', Astro.site
 		<link rel="dns-prefetch" href="https://encrypted-tbn0.gstatic.com" />
 		<link rel="dns-prefetch" href="https://i.pinimg.com" />
 
-		<!-- Google tag (gtag.js) -->
-		<script async src="https://www.googletagmanager.com/gtag/js?id=G-VWK8W88VNL"></script>
-		<script>
-			window.dataLayer = window.dataLayer || [];
-			function gtag(){dataLayer.push(arguments);}
-			gtag('js', new Date());
-
-			gtag('config', 'G-VWK8W88VNL');
+		<!-- Local previews must never send events to the production GA4 property. -->
+		<script is:inline>
+			if (['artifystudio.cv', 'www.artifystudio.cv'].includes(location.hostname)) {
+				const tag = document.createElement('script');
+				tag.async = true;
+				tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-VWK8W88VNL';
+				window.dataLayer = window.dataLayer || [];
+				function gtag() { window.dataLayer.push(arguments); }
+				gtag('js', new Date());
+				gtag('config', 'G-VWK8W88VNL');
+				document.head.append(tag);
+			}
 		</script>
 
 		<!-- Microsoft Clarity -->

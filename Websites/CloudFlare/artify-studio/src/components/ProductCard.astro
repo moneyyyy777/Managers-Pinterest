@@ -166,6 +166,7 @@ const images = rawImages.map(img => ({
 </div>
 <script>
     import { optimizeImageUrl } from "../utils/image-optimizer.js";
+    import { trackJournal } from "../scripts/journal-analytics.js";
 
     for (const card of document.querySelectorAll<HTMLElement>('[data-kofi-product]')) {
         const analytics = window as Window & { dataLayer?: unknown[] };
@@ -176,6 +177,9 @@ const images = rawImages.map(img => ({
             product_slug: card.dataset.kofiProduct,
             collection: card.dataset.collection,
         };
+        const journalClick = context.product_slug === 'magical-year-2027'
+            ? trackJournal(card, context, gtag) : undefined;
+
         const observer = new IntersectionObserver(entries => {
             if (!entries.some(entry => entry.intersectionRatio >= 0.5)) return;
             gtag('event', 'kofi_product_view', context);
@@ -191,12 +195,14 @@ const images = rawImages.map(img => ({
             const link = target.closest('a');
             if (!link) return;
             const gallery = link.closest('.carousel-scroll-container');
-            gtag('event', 'kofi_product_click', {
+            const click = {
                 ...context,
                 offer_surface: gallery ? 'image' : target.closest('.product-card-action') ? 'cta' : 'copy',
                 ...(gallery && { slide_number: Array.from(gallery.children).indexOf(link) + 1 }),
                 link_url: link.href,
-            });
+            };
+            gtag('event', 'kofi_product_click', click);
+            journalClick?.(click);
         }
         card.addEventListener('click', trackClick);
         card.addEventListener('auxclick', trackClick);
