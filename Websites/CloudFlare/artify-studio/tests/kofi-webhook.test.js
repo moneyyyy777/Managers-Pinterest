@@ -64,6 +64,17 @@ test('debug only, no buyer data, one request per transaction', async t => {
   assert.equal(event.params.items[0].price, 9.78);
 });
 
+test('paid holiday offer maps to its own catalog slug and purchase item', async t => {
+  const { send, mock } = setup(t);
+  assert.equal(await send({
+    amount: '9.99', shop_items: [{ direct_link_code: '8c17e98e60', quantity: 1 }],
+  }), 200);
+  const { params } = JSON.parse(mock.calls[0].arguments[1].body).events[0];
+  assert.equal(params.product_slug, 'capcut-pro-holiday');
+  assert.equal(params.items[0].item_id, '8c17e98e60');
+  assert.equal(params.items[0].price, 9.99);
+});
+
 test('retry after validation failure and separate live delivery', async t => {
   const { send, mock, env } = setup(t);
   mock.mockImplementationOnce(async () => Response.json({ validationMessages: [{}] }));

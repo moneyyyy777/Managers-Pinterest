@@ -284,7 +284,7 @@ const getProductFilters = (product) => {
 <BaseLayout
   title={`${titleName} - Artify Studio`}
   description={descriptionText}
-  ogImage={products[0]?.image}
+  ogImage={products.find(product => !product.offer)?.image ?? products[0]?.image}
   ogType="website"
 >
   <section class="collection-page container mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12 max-w-7xl">
@@ -378,7 +378,7 @@ const getProductFilters = (product) => {
             data-slug={product.slug}
             data-filters={getProductFilters(product)}
             data-title={product.title.toLowerCase()}
-            data-desc={[product.freeSample, product.description].filter(Boolean).join(' ').toLowerCase()}
+            data-desc={[product.freeSample, product.offer?.access, product.description].filter(Boolean).join(' ').toLowerCase()}
             data-semantic={(product.semanticTags || []).join(' ').toLowerCase()}
         >
             <ProductCard product={product} campaign={collection} category={category} priority={index < 4} />

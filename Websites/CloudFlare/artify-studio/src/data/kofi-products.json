@@ -1,6 +1,19 @@
 {
   "christmas/bundles": [
     {
+      "slug": "capcut-pro-holiday",
+      "title": "CapCut Pro • Make Your Memories Last",
+      "offer": {
+        "price": "$9.99",
+        "access": "26–30 days of team access"
+      },
+      "description": "Turn holiday clips into a movie with AI captions and premium effects. Message Artify Studio after checkout to get access.",
+      "canonical": "https://ko-fi.com/s/8c17e98e60",
+      "image": "https://storage.ko-fi.com/cdn/useruploads/display/320fb241-312a-4720-b40b-c4bf38df0376_chatgpt26.2026.13_26_11.png",
+      "semanticTags": ["christmas", "new year", "video editing", "capcut pro with ai"],
+      "filters": []
+    },
+    {
       "slug": "groovy-retro-christmas",
       "title": "Bundle 60+ Groovy Retro Christmas",
       "freeSample": "Made with love by Artify Studio",

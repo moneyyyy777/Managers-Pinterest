@@ -163,6 +163,16 @@
 	transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+.catalog-light [data-paid-offer] .product-card-action span {
+	background: var(--catalog-focus);
+	color: var(--catalog-surface);
+	box-shadow: 0 2px 4px #6634b81a;
+}
+
+.catalog-light [data-paid-offer] .product-card-copy:is(:hover, :focus-visible) .product-card-action span {
+	background: #512597;
+}
+
 .catalog-light .sample-gift {
 	display: flex;
 	align-items: center;

@@ -12,6 +12,7 @@ interface Product {
 	description?: string;
 	freeSample?: string;
 	fullDescription?: string;
+    offer?: { price: string; access: string };
 	gallery?: string[];
 	license?: string;
 	partner?: string;
@@ -27,7 +28,8 @@ interface Props {
 const { product, campaign = "", category = "", priority = false } = Astro.props;
 
 const isKofi = product.partner === 'kofi';
-const hasSample = isKofi && Boolean(product.freeSample);
+const offer = isKofi ? product.offer : undefined;
+const hasSample = isKofi && !offer && Boolean(product.freeSample);
 const destination = isKofi ? 'Ko-fi' : 'Creative Fabrica';
 const linkRel = isKofi ? 'noopener' : 'nofollow sponsored';
 const productUrl = isKofi ? product.canonical : buildAffiliateUrl(
@@ -55,6 +57,7 @@ const images = rawImages.map(img => ({
 ---
 
 <div data-kofi-product={isKofi ? product.slug : undefined}
+     data-paid-offer={offer ? "" : undefined}
      data-collection={isKofi ? `${category}/${campaign}` : undefined}
      class="product-card group flex flex-col rounded-2xl border border-neutral-800 bg-[#121212] overflow-hidden transition duration-300 hover:border-neutral-700 hover:shadow-2xl hover:shadow-emerald-900/10">
 	
@@ -98,7 +101,7 @@ const images = rawImages.map(img => ({
 		)}
 
 		<!-- Бейдж Лицензии -->
-		{!hasSample && <span class="absolute top-3 left-3 bg-black/80 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider border border-white/10 select-none pointer-events-none">
+				{!hasSample && !offer && <span class="absolute top-3 left-3 bg-black/80 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider border border-white/10 select-none pointer-events-none">
 			{isKofi ? 'Artify Studio' : 'Commercial License Included ✓'}
 		</span>}
 
@@ -119,10 +122,19 @@ const images = rawImages.map(img => ({
 	>
 		<div>
 			<h3 class="text-base font-bold text-white tracking-tight leading-snug group-hover/link:text-emerald-400 transition">
-				{product.title} {isKofi ? <span class="whitespace-nowrap">• Artify Studio</span> : `• ${destination}`}
+								{product.title} {!offer && (isKofi ? <span class="whitespace-nowrap">• Artify Studio</span> : `• ${destination}`)}
 			</h3>
 
-			<p class:list={["mt-2 text-xs text-neutral-400 leading-relaxed", !hasSample && "line-clamp-3"]}>
+			<p class:list={["mt-2 text-xs text-neutral-400 leading-relaxed", !hasSample && !offer && "line-clamp-3"]}>
+                {offer && (
+                    <strong class="sample-gift">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                            <rect x="2" y="6" width="14" height="12" rx="3" />
+                            <path d="M16 10l6-4v12l-6-4z" />
+                        </svg>
+                        {offer.access}
+                    </strong>
+                )}
                 {hasSample && (
                     <strong class="sample-gift">
                         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -136,12 +148,12 @@ const images = rawImages.map(img => ({
 			</p>
 		</div>
 
-		<!-- 3. ЗЕЛЕНАЯ КНОПКА (ВНУТРИ ССЫЛКИ ДЛЯ МАКСИМАЛЬНОЙ КОНВЕРСИИ) -->
+		<!-- Действие внутри ссылки карточки -->
 		<div class="product-card-action mt-5 relative">
 			<span
 				class="w-full bg-[#2ddd12] group-hover/link:bg-[#3cec21] text-black font-semibold text-sm py-3 px-4 rounded-xl text-center tracking-wider uppercase transition-all duration-300 ease-out block shadow-lg shadow-green-500/30 group-hover/link:shadow-green-400/80 group-hover/link:shadow-2xl group-hover/link:scale-[1.02] relative overflow-hidden btn-sparkle"
 			>
-				{isKofi && !hasSample ? 'View on Ko-fi' : 'Free Download'}
+				{offer ? `View on Ko-fi · ${offer.price}` : isKofi && !hasSample ? 'View on Ko-fi' : 'Free Download'}
 			</span>
 		</div>
 	</a>
